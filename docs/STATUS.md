@@ -2,4 +2,6 @@ Intent finalized (docs/intent.md updated with interview decisions). Implementati
 
 Design: three dashboard + pipeline mockups created in docs/mockups/ (mockup-1-clean, mockup-2-color chosen, mockup-3-compact), each with a Playwright screenshot saved beside it. Chosen mockup recorded in docs/spec.md section 2.6.1.
 
+Plan written (docs/plan.md): files that change, work in phases, risks addressed with decisions (fixed sample-data counts: 2 orgs / 4 contacts / 7 deals / 11 activities; FK `ON DELETE NO ACTION` to be verified in Phase 1; probability prompted after drag; open pipeline excludes won/lost; separate dev/test SQLite DBs with test DB cleanup; Chrome documented as e2E prerequisite; SQLite has no native DECIMAL — store money as INTEGER cents or TEXT; pipeline card order and hardcoded formats deferred; two-person sign-off deferred to manual end-to-end test), and proof (Vitest, pytest, Playwright in Chrome).
+
 Next: repo scaffolding — root package.json with workspaces, backend (FastAPI + SQLAlchemy Core + SQLite), frontend (Vite + React + TS), and Playwright e2e, so `npm run dev`, `npm test` and `npm run seed` all work.

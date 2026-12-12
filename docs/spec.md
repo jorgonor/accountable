@@ -123,7 +123,7 @@ All tables: `id` (primary key), `created_at`, `updated_at`, `deleted_at` (nullab
 - `organization_id` FK → organizations
 - `contact_id` FK → contacts (nullable; main contact)
 - `name` text, `stage` text (`new` \| `qualified` \| `proposal` \| `negotiation` \| `won` \| `lost`)
-- `value` decimal. Use fixed comma type. Support only 2 digits, digit precision allowing up to 9999999999 (USD, avoid float)
+- `value_cents` integer indicating the deal value in USD cents.
 - `probability` integer (0–100; manual override allowed)
 - `expected_close_date` date, `actual_close_date` date (nullable)
 - `position` integer (card order within its stage column)
