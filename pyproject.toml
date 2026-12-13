@@ -1,0 +1,14 @@
+[project]
+name = "accountable-backend"
+version = "0.1.0"
+description = "Accountable backend: FastAPI, SQLAlchemy Core, SQLite"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0,<1.0",
+    "uvicorn[standard]>=0.32.0,<1.0",
+    "sqlalchemy>=2.0.36,<3.0",
+    "python-dotenv>=1.0.0,<2.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3.0,<9.0"]

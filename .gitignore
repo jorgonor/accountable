@@ -50,6 +50,7 @@ coverage/
 *.db-journal
 *.db-wal
 *.db-shm
+data/
 
 # Supabase CLI local state
 supabase/.temp/

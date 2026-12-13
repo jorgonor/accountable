@@ -6,4 +6,6 @@ Plan written (docs/plan.md): files that change, work in phases, risks addressed 
 
 Tickets split into 6 isolated agent sessions under `docs/tickets/`: T1 repo scaffolding, T2 backend complete, T3 frontend core & record pages, T4 pipeline board, T5 dashboard & recycle bin, T6 end-to-end tests.
 
-Next: start with T1 — root package.json with workspaces, backend (FastAPI + SQLAlchemy Core + SQLite), frontend (Vite + React + TS), and Playwright e2e, so `npm run dev`, `npm test` and `npm run seed` all work.
+T1 done (committed on branch `t1-repo-scaffolding`): root package.json with workspaces, backend (FastAPI + SQLAlchemy Core + SQLite), frontend (Vite + React + TS), and Playwright e2e; `npm run dev`, `npm test` and `npm run seed` all run on Mac/Linux/Windows. Verified manually.
+
+Next: T2 backend complete.

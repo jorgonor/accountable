@@ -1,6 +1,6 @@
 # Ticket T1 — Repo scaffolding
 
-**Status:** todo  
+**Status:** done  
 **Phase:** 0  
 **Depends on:** nothing  
 **Goal:** Make `npm run dev`, `npm test`, and `npm run seed` all work on Mac/Linux/Windows. Nothing user-visible yet.
