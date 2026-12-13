@@ -1,6 +1,7 @@
 """Accountable backend — FastAPI app.
 
-Mounts all API routers and initialises the database on startup. Sample data is
+Serves the JSON API under the /api prefix (the same scheme the frontend uses
+for its fetch URLs) and initialises the database on startup. Sample data is
 inserted on first start / new database (skipped in test mode so tests manage
 their own data).
 """
@@ -8,6 +9,7 @@ their own data).
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api.activities import router as activities_router
 from backend.api.contacts import router as contacts_router
@@ -30,15 +32,26 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Accountable", lifespan=lifespan)
 
-app.include_router(organizations_router)
-app.include_router(contacts_router)
-app.include_router(deals_router)
-app.include_router(activities_router)
-app.include_router(dashboard_router)
-app.include_router(pipeline_router)
-app.include_router(recycle_bin_router)
+# The frontend dev server (Vite, port 5173) calls this backend (port 5174)
+# cross-origin now that the Vite proxy is gone, so allow its origins. The app
+# is local and single-user: no cookies/credentials, so methods and headers are
+# unrestricted.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(organizations_router, prefix="/api")
+app.include_router(contacts_router, prefix="/api")
+app.include_router(deals_router, prefix="/api")
+app.include_router(activities_router, prefix="/api")
+app.include_router(dashboard_router, prefix="/api")
+app.include_router(pipeline_router, prefix="/api")
+app.include_router(recycle_bin_router, prefix="/api")
 
 
-@app.get("/health", tags=["health"])
+@app.get("/api/health", tags=["health"])
 def health():
     return {"status": "ok"}

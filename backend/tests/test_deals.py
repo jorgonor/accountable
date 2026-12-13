@@ -17,9 +17,9 @@ def _active_count(table):
 
 
 def test_create_deal_value_cents_is_integer(client):
-    org = client.post("/organizations", json={"name": "Acme"}).json()
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
     resp = client.post(
-        "/deals",
+        "/api/deals",
         json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 12345, "probability": 10},
     )
     assert resp.status_code == 201
@@ -29,7 +29,7 @@ def test_create_deal_value_cents_is_integer(client):
     assert body["value_cents"] == 12345
 
     resp = client.post(
-        "/deals",
+        "/api/deals",
         json={"organization_id": org["id"], "name": "E", "stage": "new", "value_cents": 12.5, "probability": 10},
     )
     assert resp.status_code == 400
@@ -37,15 +37,15 @@ def test_create_deal_value_cents_is_integer(client):
 
 
 def test_stage_change_stores_probability_as_provided_and_writes_activity(client):
-    org = client.post("/organizations", json={"name": "Acme"}).json()
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
     deal = client.post(
-        "/deals",
+        "/api/deals",
         json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 1000, "probability": 10},
     ).json()
 
     # Drag to proposal with a manually provided probability.
     resp = client.patch(
-        f"/deals/{deal['id']}",
+        f"/api/deals/{deal['id']}",
         json={"stage": "proposal", "probability": 55},
     )
     assert resp.status_code == 200
@@ -54,37 +54,37 @@ def test_stage_change_stores_probability_as_provided_and_writes_activity(client)
     assert body["probability"] == 55  # stored as provided
 
     # A "Moved from X to Y" activity note attached to the deal.
-    resp = client.get(f"/activities?deal_id={deal['id']}")
+    resp = client.get(f"/api/activities?deal_id={deal['id']}")
     assert resp.status_code == 200
     descriptions = [a["description"] for a in resp.json()]
     assert any(d == "Moved from new to proposal" for d in descriptions)
 
 
 def test_probability_kept_until_next_stage_change(client):
-    org = client.post("/organizations", json={"name": "Acme"}).json()
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
     deal = client.post(
-        "/deals",
+        "/api/deals",
         json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 1000, "probability": 10},
     ).json()
 
     # Change a non-stage field: probability must be kept.
-    resp = client.patch(f"/deals/{deal['id']}", json={"name": "D renamed"})
+    resp = client.patch(f"/api/deals/{deal['id']}", json={"name": "D renamed"})
     assert resp.status_code == 200
     assert resp.json()["probability"] == 10
 
     # Change stage again: new probability provided is stored.
-    resp = client.patch(f"/deals/{deal['id']}", json={"stage": "won", "probability": 100})
+    resp = client.patch(f"/api/deals/{deal['id']}", json={"stage": "won", "probability": 100})
     assert resp.status_code == 200
     assert resp.json()["probability"] == 100
 
 
 def test_soft_delete_deal(client):
-    org = client.post("/organizations", json={"name": "Acme"}).json()
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
     deal = client.post(
-        "/deals", json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 1000, "probability": 10}
+        "/api/deals", json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 1000, "probability": 10}
     ).json()
 
-    resp = client.delete(f"/deals/{deal['id']}")
+    resp = client.delete(f"/api/deals/{deal['id']}")
     assert resp.status_code == 200
     assert resp.json()["deal"]["deleted_at"] is not None
     assert _active_count(models.deals) == 0

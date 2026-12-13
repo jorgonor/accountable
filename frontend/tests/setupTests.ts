@@ -1,2 +1,10 @@
-// Vitest setup file. Intentionally empty for T1; testing-library matchers
-// can be wired up here once component tests arrive in later tickets.
+// Vitest setup: React act environment for testing-library.
+
+export {};
+
+declare global {
+  // eslint-disable-next-line no-var
+  var IS_REACT_ACT_ENVIRONMENT: boolean;
+}
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;

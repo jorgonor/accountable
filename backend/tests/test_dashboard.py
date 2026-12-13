@@ -5,16 +5,16 @@ from backend import models
 
 
 def _open_pipeline(client):
-    resp = client.get("/dashboard")
+    resp = client.get("/api/dashboard")
     assert resp.status_code == 200
     return resp.json()
 
 
 def test_open_pipeline_excludes_won_and_lost(client):
-    org = client.post("/organizations", json={"name": "Acme"}).json()
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
     # Won deal: excluded from open pipeline, counted in won revenue by month.
     client.post(
-        "/deals",
+        "/api/deals",
         json={
             "organization_id": org["id"],
             "name": "Won deal",
@@ -26,7 +26,7 @@ def test_open_pipeline_excludes_won_and_lost(client):
     )
     # Lost deal: excluded from open pipeline.
     client.post(
-        "/deals",
+        "/api/deals",
         json={
             "organization_id": org["id"],
             "name": "Lost deal",
@@ -37,11 +37,11 @@ def test_open_pipeline_excludes_won_and_lost(client):
     )
     # Open deals: included with value × probability / 100.
     client.post(
-        "/deals",
+        "/api/deals",
         json={"organization_id": org["id"], "name": "New deal", "stage": "new", "value_cents": 10000, "probability": 10},
     )
     client.post(
-        "/deals",
+        "/api/deals",
         json={"organization_id": org["id"], "name": "Qualified deal", "stage": "qualified", "value_cents": 20000, "probability": 25},
     )
 
@@ -51,9 +51,9 @@ def test_open_pipeline_excludes_won_and_lost(client):
 
 
 def test_won_revenue_by_month(client):
-    org = client.post("/organizations", json={"name": "Acme"}).json()
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
     client.post(
-        "/deals",
+        "/api/deals",
         json={
             "organization_id": org["id"],
             "name": "January win",
@@ -64,7 +64,7 @@ def test_won_revenue_by_month(client):
         },
     )
     client.post(
-        "/deals",
+        "/api/deals",
         json={
             "organization_id": org["id"],
             "name": "February win",
@@ -82,13 +82,13 @@ def test_won_revenue_by_month(client):
 
 
 def test_funnel_by_stage(client):
-    org = client.post("/organizations", json={"name": "Acme"}).json()
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
     client.post(
-        "/deals",
+        "/api/deals",
         json={"organization_id": org["id"], "name": "N", "stage": "new", "value_cents": 10000, "probability": 10},
     )
     client.post(
-        "/deals",
+        "/api/deals",
         json={"organization_id": org["id"], "name": "Q", "stage": "qualified", "value_cents": 20000, "probability": 25},
     )
 

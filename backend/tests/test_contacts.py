@@ -5,13 +5,13 @@ from backend import models
 
 
 def test_create_contact_requires_name_and_organization(client):
-    resp = client.post("/contacts", json={"name": "Dana"})
+    resp = client.post("/api/contacts", json={"name": "Dana"})
     assert resp.status_code == 400
     assert "fix" in resp.json()["detail"]
 
-    org = client.post("/organizations", json={"name": "Acme"}).json()
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
     resp = client.post(
-        "/contacts",
+        "/api/contacts",
         json={"organization_id": org["id"], "name": "Dana Reed", "email": "dana@acme.example", "status": "customer"},
     )
     assert resp.status_code == 201
@@ -19,35 +19,35 @@ def test_create_contact_requires_name_and_organization(client):
 
 
 def test_list_contacts_status_filter(client):
-    org = client.post("/organizations", json={"name": "Acme"}).json()
-    client.post("/contacts", json={"organization_id": org["id"], "name": "Lead", "status": "lead"})
-    client.post("/contacts", json={"organization_id": org["id"], "name": "Customer", "status": "customer"})
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
+    client.post("/api/contacts", json={"organization_id": org["id"], "name": "Lead", "status": "lead"})
+    client.post("/api/contacts", json={"organization_id": org["id"], "name": "Customer", "status": "customer"})
 
-    resp = client.get("/contacts?status=lead")
+    resp = client.get("/api/contacts?status=lead")
     assert resp.status_code == 200
     assert all(c["status"] == "lead" for c in resp.json())
     assert len(resp.json()) == 1
 
-    resp = client.get("/contacts")
+    resp = client.get("/api/contacts")
     assert len(resp.json()) == 2
 
 
 def test_update_and_soft_delete_contact(client):
-    org = client.post("/organizations", json={"name": "Acme"}).json()
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
     ).json()
 
-    resp = client.patch(f"/contacts/{contact['id']}", json={"status": "customer"})
+    resp = client.patch(f"/api/contacts/{contact['id']}", json={"status": "customer"})
     assert resp.status_code == 200
     assert resp.json()["status"] == "customer"
 
-    resp = client.delete(f"/contacts/{contact['id']}")
+    resp = client.delete(f"/api/contacts/{contact['id']}")
     assert resp.status_code == 200
     assert resp.json()["contact"]["deleted_at"] is not None
 
     assert _active_count(models.contacts) == 0
-    resp = client.get("/recycle-bin")
+    resp = client.get("/api/recycle-bin")
     assert len(resp.json()["contacts"]) == 1
 
 

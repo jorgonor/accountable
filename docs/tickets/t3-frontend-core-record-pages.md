@@ -1,6 +1,6 @@
 # Ticket T3 — Frontend core & record pages
 
-**Status:** todo  
+**Status:** done  
 **Phases:** 3 (frontend core), 4 (record pages), 8 (frontend unit tests)  
 **Depends on:** T1, T2  
 **Goal:** A working React SPA shell with shared table component, record forms, brand styling, accessibility basics, and full CRUD detail pages for organizations, contacts, and deals — including activity logs and timelines.

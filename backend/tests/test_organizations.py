@@ -18,7 +18,7 @@ def _active_count(table):
 
 def test_create_and_list_organization(client):
     resp = client.post(
-        "/organizations",
+        "/api/organizations",
         json={"name": "Acme Corp", "website": "https://acme.example", "industry": "Technology", "notes": "x"},
     )
     assert resp.status_code == 201
@@ -26,31 +26,31 @@ def test_create_and_list_organization(client):
     assert body["name"] == "Acme Corp"
     assert body["deleted_at"] is None
 
-    resp = client.get("/organizations")
+    resp = client.get("/api/organizations")
     assert resp.status_code == 200
     assert len(resp.json()) == 1
 
 
 def test_get_organization_not_found_includes_fix(client):
-    resp = client.get("/organizations/999999")
+    resp = client.get("/api/organizations/999999")
     assert resp.status_code == 404
     body = resp.json()["detail"]
     assert "error" in body and "fix" in body
 
 
 def test_update_organization(client):
-    resp = client.post("/organizations", json={"name": "Acme"})
+    resp = client.post("/api/organizations", json={"name": "Acme"})
     oid = resp.json()["id"]
-    resp = client.patch(f"/organizations/{oid}", json={"industry": "Tech"})
+    resp = client.patch(f"/api/organizations/{oid}", json={"industry": "Tech"})
     assert resp.status_code == 200
     assert resp.json()["industry"] == "Tech"
 
 
 def test_delete_organization_soft(client):
-    resp = client.post("/organizations", json={"name": "Acme"})
+    resp = client.post("/api/organizations", json={"name": "Acme"})
     oid = resp.json()["id"]
 
-    resp = client.delete(f"/organizations/{oid}")
+    resp = client.delete(f"/api/organizations/{oid}")
     assert resp.status_code == 200
     body = resp.json()
     assert body["organization"]["deleted_at"] is not None
@@ -58,17 +58,17 @@ def test_delete_organization_soft(client):
     # Hidden from normal list.
     assert _active_count(models.organizations) == 0
     # Present in recycle bin.
-    resp = client.get("/recycle-bin")
+    resp = client.get("/api/recycle-bin")
     assert len(resp.json()["organizations"]) == 1
 
 
 def test_delete_organization_cascades_and_returns_affected(client):
-    org = client.post("/organizations", json={"name": "Acme"}).json()
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
     ).json()
     deal = client.post(
-        "/deals",
+        "/api/deals",
         json={
             "organization_id": org["id"],
             "contact_id": contact["id"],
@@ -78,10 +78,10 @@ def test_delete_organization_cascades_and_returns_affected(client):
             "probability": 10,
         },
     ).json()
-    client.post("/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"})
-    client.post("/activities", json={"deal_id": deal["id"], "type": "note", "description": "note"})
+    client.post("/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"})
+    client.post("/api/activities", json={"deal_id": deal["id"], "type": "note", "description": "note"})
 
-    resp = client.delete(f"/organizations/{org['id']}")
+    resp = client.delete(f"/api/organizations/{org['id']}")
     assert resp.status_code == 200
     body = resp.json()
     assert len(body["contacts"]) == 1
@@ -100,6 +100,6 @@ def test_delete_organization_cascades_and_returns_affected(client):
 
 
 def test_delete_nonexistent_organization(client):
-    resp = client.delete("/organizations/999999")
+    resp = client.delete("/api/organizations/999999")
     assert resp.status_code == 404
     assert "fix" in resp.json()["detail"]
