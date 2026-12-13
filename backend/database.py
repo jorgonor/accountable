@@ -4,13 +4,18 @@ Dev and test use separate SQLite files so that `npm test` never touches the
 user's data file. The dev database path comes from an environment variable
 with a sensible default; the test database path likewise, defaulting to a
 distinct file.
+
+Tables are defined in ``backend.models`` and created with ``create_all`` on
+first start / new database.
 """
 
 import os
-from sqlalchemy import create_engine, MetaData
+from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 
-metadata = MetaData()
+import backend.models as models
+
+metadata = models.metadata
 
 
 def dev_database_path() -> str:
@@ -44,11 +49,17 @@ def ensure_parent_dir(path: str) -> None:
 engine: Engine = create_engine(database_url(), connect_args={"check_same_thread": False})
 
 
-def init_db() -> None:
-    """Create the data directory and all defined tables.
+# SQLite enforces foreign keys only when PRAGMA foreign_keys=ON, and that pragma
+# is per-connection (not persistent). Apply it to every new connection so FKs
+# (ON DELETE NO ACTION / ON UPDATE NO ACTION) are actually enforced.
+@event.listens_for(engine, "connect")
+def _set_sqlite_pragma(dbapi_connection, connection_record):
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
 
-    With no tables defined yet (T1) this only ensures the data directory
-    exists. Table definitions are added in T2.
-    """
+
+def init_db() -> None:
+    """Create the data directory and all defined tables (idempotent)."""
     ensure_parent_dir(database_path())
     metadata.create_all(engine)

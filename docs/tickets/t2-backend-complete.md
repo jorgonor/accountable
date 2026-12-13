@@ -1,6 +1,6 @@
 # Ticket T2 — Backend complete
 
-**Status:** todo  
+**Status:** done  
 **Phases:** 1 (data layer), 2 (API), 9 (backend unit tests)  
 **Depends on:** T1  
 **Goal:** A fully working FastAPI + SQLAlchemy Core + SQLite backend with sample data, soft-delete, all API endpoints, and pytest coverage — all against a test database separate from the user's data.

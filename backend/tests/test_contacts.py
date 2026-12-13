@@ -1,0 +1,63 @@
+"""Contacts API tests: CRUD, status filter, soft-delete."""
+
+from backend.database import engine
+from backend import models
+
+
+def test_create_contact_requires_name_and_organization(client):
+    resp = client.post("/contacts", json={"name": "Dana"})
+    assert resp.status_code == 400
+    assert "fix" in resp.json()["detail"]
+
+    org = client.post("/organizations", json={"name": "Acme"}).json()
+    resp = client.post(
+        "/contacts",
+        json={"organization_id": org["id"], "name": "Dana Reed", "email": "dana@acme.example", "status": "customer"},
+    )
+    assert resp.status_code == 201
+    assert resp.json()["status"] == "customer"
+
+
+def test_list_contacts_status_filter(client):
+    org = client.post("/organizations", json={"name": "Acme"}).json()
+    client.post("/contacts", json={"organization_id": org["id"], "name": "Lead", "status": "lead"})
+    client.post("/contacts", json={"organization_id": org["id"], "name": "Customer", "status": "customer"})
+
+    resp = client.get("/contacts?status=lead")
+    assert resp.status_code == 200
+    assert all(c["status"] == "lead" for c in resp.json())
+    assert len(resp.json()) == 1
+
+    resp = client.get("/contacts")
+    assert len(resp.json()) == 2
+
+
+def test_update_and_soft_delete_contact(client):
+    org = client.post("/organizations", json={"name": "Acme"}).json()
+    contact = client.post(
+        "/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+    ).json()
+
+    resp = client.patch(f"/contacts/{contact['id']}", json={"status": "customer"})
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "customer"
+
+    resp = client.delete(f"/contacts/{contact['id']}")
+    assert resp.status_code == 200
+    assert resp.json()["contact"]["deleted_at"] is not None
+
+    assert _active_count(models.contacts) == 0
+    resp = client.get("/recycle-bin")
+    assert len(resp.json()["contacts"]) == 1
+
+
+def _count(table):
+    with engine.connect() as conn:
+        return len(conn.execute(table.select()).mappings().all())
+
+
+def _active_count(table):
+    with engine.connect() as conn:
+        return len(
+            conn.execute(table.select().where(table.c.deleted_at.is_(None))).mappings().all()
+        )

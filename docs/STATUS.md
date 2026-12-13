@@ -8,4 +8,6 @@ Tickets split into 6 isolated agent sessions under `docs/tickets/`: T1 repo scaf
 
 T1 done (committed on branch `t1-repo-scaffolding`): root package.json with workspaces, backend (FastAPI + SQLAlchemy Core + SQLite), frontend (Vite + React + TS), and Playwright e2e; `npm run dev`, `npm test` and `npm run seed` all run on Mac/Linux/Windows. Verified manually.
 
-Next: T2 backend complete.
+T2 done (backend complete): `backend/models.py` (4 Core tables with soft-delete, NO ACTION FKs, value_cents INTEGER, position), `backend/database.py` (PRAGMA foreign_keys=ON per connection, separate dev/test DBs), `backend/seed.py` (fixed 2 orgs / 4 contacts / 7 deals / 11 activities), all six API routers (organizations, contacts, deals, activities, dashboard, pipeline, recycle-bin) with soft-delete + app-level cascade, `backend/main.py` mounts all routers, `backend/tests/` (38 passing pytest tests against a per-session test DB that's removed after the run), `npm run seed` wired to `uv run python -m backend.seed`. Verified via `uv run pytest backend/tests/` (38 passed) and live endpoint checks against a fresh test DB.
+
+Next: T3 frontend core & record pages.

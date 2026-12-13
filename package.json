@@ -12,7 +12,7 @@
     "test:backend": "uv run pytest backend/",
     "test:frontend": "npm run --workspace frontend test",
     "test:e2e": "npx playwright test --config e2e/playwright.config.ts",
-    "seed": "node -e \"console.log('Accountable seed stub (T1) - implemented in T2.')\""
+    "seed": "uv run python -m backend.seed"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.1",
