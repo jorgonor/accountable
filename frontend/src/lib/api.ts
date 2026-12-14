@@ -80,6 +80,15 @@ export interface SingleRecordResult<T> {
   [key: string]: T;
 }
 
+export interface PipelineColumnPayload {
+  stage: string;
+  deals: Deal[];
+}
+
+export interface PipelinePayload {
+  columns: PipelineColumnPayload[];
+}
+
 export const api = {
   organizations: {
     list: () => request<Organization[]>('/organizations'),
@@ -125,6 +134,9 @@ export const api = {
     update: (id: number, input: Partial<ActivityInput>) =>
       request<Activity>(`/activities/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
     remove: (id: number) => request<SingleRecordResult<Activity>>(`/activities/${id}`, { method: 'DELETE' }),
+  },
+  pipeline: {
+    list: () => request<PipelinePayload>('/pipeline'),
   },
 };
 

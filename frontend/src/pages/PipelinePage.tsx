@@ -1,13 +1,16 @@
-// Pipeline page. The board itself is T4 (docs/tickets/t4-pipeline-board.md).
+// Pipeline page hosting the Kanban pipeline board (T4).
 
 import { PageHeader } from '../components/PageHeader';
-import { PipelineBoardPlaceholder } from '../components/pipeline/PipelineBoardPlaceholder';
+import { PipelineBoard } from '../components/pipeline/PipelineBoard';
 
 export function PipelinePage() {
   return (
     <div className="page">
-      <PageHeader title="Pipeline" subtitle="The deals as cards, one column per stage." />
-      <PipelineBoardPlaceholder />
+      <PageHeader
+        title="Pipeline"
+        subtitle="The deals as cards, one column per stage. Drag to change stage or reorder."
+      />
+      <PipelineBoard />
     </div>
   );
 }

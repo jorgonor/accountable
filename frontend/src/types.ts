@@ -86,6 +86,7 @@ export type DealInput = {
   probability?: number;
   expected_close_date?: string | null;
   actual_close_date?: string | null;
+  position?: number;
 };
 
 export type ActivityInput = {
