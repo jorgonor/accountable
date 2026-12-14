@@ -12,6 +12,7 @@ import type {
   ContactStatus,
   Deal,
   DealInput,
+  DealStage,
   Organization,
   OrganizationInput,
 } from '../types';
@@ -89,6 +90,22 @@ export interface PipelinePayload {
   columns: PipelineColumnPayload[];
 }
 
+export interface DashboardData {
+  won_revenue_by_month: Array<{ month: string; won_value_cents: number }>;
+  open_pipeline_expected_value_cents: number;
+  funnel_by_stage: Record<DealStage, number>;
+  recent_activities: Activity[];
+  upcoming_follow_ups: Activity[];
+  overdue_follow_ups: Activity[];
+}
+
+export interface RecycleBin {
+  organizations: Organization[];
+  contacts: Contact[];
+  deals: Deal[];
+  activities: Activity[];
+}
+
 export const api = {
   organizations: {
     list: () => request<Organization[]>('/organizations'),
@@ -137,6 +154,22 @@ export const api = {
   },
   pipeline: {
     list: () => request<PipelinePayload>('/pipeline'),
+  },
+  dashboard: {
+    list: () => request<DashboardData>('/dashboard'),
+  },
+  recycleBin: {
+    list: () => request<RecycleBin>('/recycle-bin'),
+    restore: (type: string, id: number) =>
+      request<{ restored: string; id: number }>(
+        `/recycle-bin/${type}/${id}/restore`,
+        { method: 'POST' },
+      ),
+    purge: (type: string, id: number) =>
+      request<{ purged: string; id: number }>(
+        `/recycle-bin/${type}/${id}/purge`,
+        { method: 'DELETE' },
+      ),
   },
 };
 

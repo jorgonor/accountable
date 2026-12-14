@@ -17,6 +17,13 @@ import datetime
 from backend.database import engine, init_db
 from backend import models
 
+
+def _days_from_today(days: int) -> datetime.date:
+    """A date relative to today, so sample-data close and follow-up dates stay
+    meaningful whenever the seed runs. Date columns need Python date objects."""
+    return datetime.date.today() + datetime.timedelta(days=days)
+
+
 _ORGANIZATIONS = [
     {
         "name": "Acme Corp",
@@ -78,6 +85,7 @@ _DEALS = [
         "stage": "proposal",
         "value_cents": 7500000,
         "probability": 50,
+        "actual_close_date": None,
         "position": 1,
     },
     {
@@ -87,6 +95,7 @@ _DEALS = [
         "stage": "qualified",
         "value_cents": 2500000,
         "probability": 25,
+        "actual_close_date": None,
         "position": 2,
     },
     {
@@ -96,6 +105,7 @@ _DEALS = [
         "stage": "new",
         "value_cents": 1200000,
         "probability": 10,
+        "actual_close_date": None,
         "position": 3,
     },
     # organization 2: 4 deals
@@ -106,6 +116,7 @@ _DEALS = [
         "stage": "negotiation",
         "value_cents": 12000000,
         "probability": 75,
+        "actual_close_date": None,
         "position": 1,
     },
     {
@@ -115,6 +126,7 @@ _DEALS = [
         "stage": "won",
         "value_cents": 4500000,
         "probability": 100,
+        "actual_close_date": _days_from_today(-3),
         "position": 2,
     },
     {
@@ -124,6 +136,7 @@ _DEALS = [
         "stage": "lost",
         "value_cents": 800000,
         "probability": 0,
+        "actual_close_date": _days_from_today(-45),
         "position": 3,
     },
     {
@@ -133,6 +146,7 @@ _DEALS = [
         "stage": "new",
         "value_cents": 3000000,
         "probability": 10,
+        "actual_close_date": None,
         "position": 4,
     },
 ]
@@ -152,7 +166,7 @@ _ACTIVITIES = [
         "deal_id": None,
         "type": "email",
         "description": "Sent proposal follow-up to Sam Lee.",
-        "follow_up_date": None,
+        "follow_up_date": _days_from_today(3),
         "done": False,
     },
     {
@@ -160,7 +174,7 @@ _ACTIVITIES = [
         "deal_id": None,
         "type": "note",
         "description": "Robin Park is evaluating vendors for Q3.",
-        "follow_up_date": None,
+        "follow_up_date": _days_from_today(-2),
         "done": False,
     },
     {

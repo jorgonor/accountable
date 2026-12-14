@@ -66,6 +66,8 @@ Raise these before implementation starts:
 - Deleting asks first and says what will happen to linked records.
 - Deletes are soft (records keep `deleted_at`, are hidden from normal views).
 - Recycle bin: view soft-deleted records, restore them, and (optionally) purge. Restoring an organization restores its linked contacts/deals/activities.
+- Purge mirrors delete: purging an organization also hard-removes its contacts, deals and their activities; purging a deal also hard-removes its activities; purging a contact nulls the contact references on deals and activities (the records themselves survive).
+- Purging an organization or a contact is only allowed when the records that would otherwise be orphaned are already in the recycle bin; otherwise the API refuses (409) with a message naming the entity type causing the issue and the page to visit to remove it.
 
 #### Sample data
 - App starts with realistic sample data so every screen looks alive: organizations across several industries, contacts at every status, deals at every stage including won/lost over past months, deals expected soon, and a few running late; activities with follow-ups due soon and overdue.
@@ -136,7 +138,7 @@ All tables: `id` (primary key), `created_at`, `updated_at`, `deleted_at` (nullab
 
 **Stage-change log:** no separate table required; stage changes are recorded as activities of type `note` with description `Moved from <from> to <to>`, attached to the deal, and surfaced in the deal timeline and dashboard recent activity.
 
-**Recycle bin:** any row with `deleted_at IS NOT NULL`. Restore sets `deleted_at = NULL` (with linked records for an organization restore). Purge hard-removes.
+**Recycle bin:** any row with `deleted_at IS NOT NULL`. Restore sets `deleted_at = NULL` (with linked records for an organization restore). Purge hard-removes, mirroring delete (see "Delete & recycle bin" above for the linked-record rules and the 409 guard on org/contact purge).
 
 ### 2.3 Stage probabilities
 

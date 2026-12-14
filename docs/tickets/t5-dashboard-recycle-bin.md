@@ -1,6 +1,6 @@
 # Ticket T5 — Dashboard & recycle bin
 
-**Status:** todo  
+**Status:** done  
 **Phases:** 6 (dashboard), 7 (recycle bin)  
 **Depends on:** T1, T3  
 **Goal:** The landing dashboard with charts and follow-ups, plus the recycle bin for soft-deleted records.
