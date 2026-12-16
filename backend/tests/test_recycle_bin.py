@@ -24,6 +24,8 @@ def test_recycle_bin_lists_soft_deleted(client):
     assert resp.status_code == 200
     assert len(resp.json()["organizations"]) == 1
     assert resp.json()["organizations"][0]["id"] == org["id"]
+    # Activities do not appear in the recycle bin.
+    assert "activities" not in resp.json()
 
 
 def test_restore_organization_restores_linked_records(client):
@@ -33,7 +35,14 @@ def test_restore_organization_restores_linked_records(client):
     ).json()
     deal = client.post(
         "/api/deals",
-        json={"organization_id": org["id"], "contact_id": contact["id"], "name": "D", "stage": "new", "value_cents": 1000, "probability": 10},
+        json={
+            "organization_id": org["id"],
+            "contact_id": contact["id"],
+            "name": "D",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+        },
     ).json()
     client.post("/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"})
     client.post("/api/activities", json={"deal_id": deal["id"], "type": "note", "description": "note"})
@@ -93,7 +102,7 @@ def test_purge_organization_cascades_to_linked_records(client):
     client.post("/api/activities", json={"deal_id": deal["id"], "type": "note", "description": "note"})
 
     # Delete the org (cascade soft-deletes everything), then purge it: the
-    # whole family is hard-removed.
+    # whole family is hard-removed. Purge is a plain cascade.
     client.delete(f"/api/organizations/{org['id']}")
     resp = client.delete(f"/api/recycle-bin/organizations/{org['id']}/purge")
     assert resp.status_code == 200
@@ -103,41 +112,31 @@ def test_purge_organization_cascades_to_linked_records(client):
     assert _count(models.deals) == 0
     assert _count(models.activities) == 0
     resp = client.get("/api/recycle-bin")
-    assert resp.json() == {
-        "organizations": [],
-        "contacts": [],
-        "deals": [],
-        "activities": [],
-    }
+    assert resp.json() == {"organizations": [], "contacts": [], "deals": []}
 
 
-def test_purge_organization_blocked_by_active_contacts(client):
+def test_restore_contact_refused_when_org_soft_deleted(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
         "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
     ).json()
+    # Deleting the org cascade-soft-deletes the contact too.
     client.delete(f"/api/organizations/{org['id']}")
 
-    # Restore the contact on its own: the org is in the bin but the contact is
-    # active, so the org purge must be refused, naming the entity and page.
+    # The contact cannot be restored while its organization is soft-deleted.
     resp = client.post(f"/api/recycle-bin/contacts/{contact['id']}/restore")
-    assert resp.status_code == 200
-
-    resp = client.delete(f"/api/recycle-bin/organizations/{org['id']}/purge")
     assert resp.status_code == 409
     detail = resp.json()["detail"]
-    assert "contact" in detail["error"].lower()
-    assert "contacts page" in detail["fix"].lower()
+    assert "organization" in detail["error"].lower()
+    assert "Restore the organization first" in detail["fix"]
 
-    # Delete the contact (so it is in the bin too), then the purge works.
-    client.delete(f"/api/contacts/{contact['id']}")
-    resp = client.delete(f"/api/recycle-bin/organizations/{org['id']}/purge")
+    # Restore the organization first: the contact comes back with it.
+    resp = client.post(f"/api/recycle-bin/organizations/{org['id']}/restore")
     assert resp.status_code == 200
-    assert _count(models.organizations) == 0
-    assert _count(models.contacts) == 0
+    assert _active_count(models.contacts) == 1
 
 
-def test_purge_organization_blocked_by_active_deals(client):
+def test_restore_deal_refused_when_org_soft_deleted(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     deal = client.post(
         "/api/deals",
@@ -149,26 +148,22 @@ def test_purge_organization_blocked_by_active_deals(client):
             "probability": 10,
         },
     ).json()
+    # Deleting the org cascade-soft-deletes the deal too.
     client.delete(f"/api/organizations/{org['id']}")
 
-    # Restore the deal on its own: the org purge must be refused.
+    # The deal cannot be restored while its organization is soft-deleted.
     resp = client.post(f"/api/recycle-bin/deals/{deal['id']}/restore")
-    assert resp.status_code == 200
-
-    resp = client.delete(f"/api/recycle-bin/organizations/{org['id']}/purge")
     assert resp.status_code == 409
     detail = resp.json()["detail"]
-    assert "deal" in detail["error"].lower()
-    assert "deals page" in detail["fix"].lower()
+    assert "organization" in detail["error"].lower()
 
-    client.delete(f"/api/deals/{deal['id']}")
-    resp = client.delete(f"/api/recycle-bin/organizations/{org['id']}/purge")
+    # Restore the organization first: the deal comes back with it.
+    resp = client.post(f"/api/recycle-bin/organizations/{org['id']}/restore")
     assert resp.status_code == 200
-    assert _count(models.organizations) == 0
-    assert _count(models.deals) == 0
+    assert _active_count(models.deals) == 1
 
 
-def test_purge_contact_blocked_by_active_deals(client):
+def test_contact_delete_blocked_by_active_deal(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
         "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
@@ -184,19 +179,23 @@ def test_purge_contact_blocked_by_active_deals(client):
             "probability": 10,
         },
     ).json()
-    # Deleting a contact does not cascade to its deals, so an active deal can
-    # reference a soft-deleted contact: the purge must be refused.
-    client.delete(f"/api/contacts/{contact['id']}")
 
-    resp = client.delete(f"/api/recycle-bin/contacts/{contact['id']}/purge")
+    # Deleting the contact is refused while an active deal lists it as main
+    # contact.
+    resp = client.delete(f"/api/contacts/{contact['id']}")
     assert resp.status_code == 409
     detail = resp.json()["detail"]
     assert "deal" in detail["error"].lower()
-    assert "deals page" in detail["fix"].lower()
+    assert "deals" in detail["fix"].lower()
 
-    # Delete the deal (so it is in the bin too), then the purge works and the
-    # deal survives with its contact reference nulled.
+    # Delete the deal first (it goes to the bin), then the contact can be
+    # deleted.
     client.delete(f"/api/deals/{deal['id']}")
+    resp = client.delete(f"/api/contacts/{contact['id']}")
+    assert resp.status_code == 200
+
+    # Purge the contact: plain cascade. The contact is hard-removed; the deal
+    # survives (soft-deleted) with its contact reference nulled.
     resp = client.delete(f"/api/recycle-bin/contacts/{contact['id']}/purge")
     assert resp.status_code == 200
     assert _count(models.contacts) == 0
@@ -206,29 +205,108 @@ def test_purge_contact_blocked_by_active_deals(client):
     assert bin_after["deals"][0]["contact_id"] is None
 
 
-def test_purge_contact_nulls_references_and_hard_removes(client):
+def test_restore_contact_restores_its_activities(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
         "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
     ).json()
-    client.post("/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"})
+    activity = client.post(
+        "/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"}
+    ).json()
+    # Soft-delete the activity, then the contact.
+    client.delete(f"/api/activities/{activity['id']}")
     client.delete(f"/api/contacts/{contact['id']}")
+    assert _active_count(models.contacts) == 0
+    assert _active_count(models.activities) == 0
 
-    resp = client.delete(f"/api/recycle-bin/contacts/{contact['id']}/purge")
+    # Restoring the contact restores its activities with it.
+    resp = client.post(f"/api/recycle-bin/contacts/{contact['id']}/restore")
     assert resp.status_code == 200
+    assert _active_count(models.contacts) == 1
+    assert _active_count(models.activities) == 1
 
-    # The contact is hard-removed; the activity survives with its reference nulled.
-    assert _count(models.contacts) == 0
-    resp = client.get(f"/api/contacts/{contact['id']}")
+
+def test_restore_deal_restores_its_activities(client):
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
+    deal = client.post(
+        "/api/deals",
+        json={
+            "organization_id": org["id"],
+            "name": "D",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+        },
+    ).json()
+    activity = client.post(
+        "/api/activities", json={"deal_id": deal["id"], "type": "note", "description": "note"}
+    ).json()
+    # Soft-delete the activity, then the deal (deal delete also cascades to
+    # its activities, but this one is already soft-deleted).
+    client.delete(f"/api/activities/{activity['id']}")
+    client.delete(f"/api/deals/{deal['id']}")
+    assert _active_count(models.deals) == 0
+    assert _active_count(models.activities) == 0
+
+    # Restoring the deal restores its activities with it.
+    resp = client.post(f"/api/recycle-bin/deals/{deal['id']}/restore")
+    assert resp.status_code == 200
+    assert _active_count(models.deals) == 1
+    assert _active_count(models.activities) == 1
+
+
+def test_restore_active_record_refused(client):
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
+    resp = client.post(f"/api/recycle-bin/organizations/{org['id']}/restore")
     assert resp.status_code == 404
-    bin_after = client.get("/api/recycle-bin").json()
-    assert len(bin_after["contacts"]) == 0
-    # The activity is still active (deleting a contact does not delete its
-    # activities), so it is not in the bin — but its reference is nulled.
-    with engine.connect() as conn:
-        activities = conn.execute(models.activities.select()).mappings().all()
-    assert len(activities) == 1
-    assert activities[0]["contact_id"] is None
+    assert "fix" in resp.json()["detail"]
+
+
+def test_purge_active_record_refused(client):
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
+    resp = client.delete(f"/api/recycle-bin/organizations/{org['id']}/purge")
+    assert resp.status_code == 404
+    assert "fix" in resp.json()["detail"]
+
+
+def test_restore_activity_refused(client):
+    contact = client.post(
+        "/api/contacts",
+        json={
+            "organization_id": client.post("/api/organizations", json={"name": "Acme"}).json()["id"],
+            "name": "Dana",
+            "status": "lead",
+        },
+    ).json()
+    activity = client.post(
+        "/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"}
+    ).json()
+    client.delete(f"/api/activities/{activity['id']}")
+
+    # Activities cannot be restored individually.
+    resp = client.post(f"/api/recycle-bin/activities/{activity['id']}/restore")
+    assert resp.status_code == 400
+    assert "fix" in resp.json()["detail"]
+
+
+def test_purge_activity_refused(client):
+    contact = client.post(
+        "/api/contacts",
+        json={
+            "organization_id": client.post("/api/organizations", json={"name": "Acme"}).json()["id"],
+            "name": "Dana",
+            "status": "lead",
+        },
+    ).json()
+    activity = client.post(
+        "/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"}
+    ).json()
+    client.delete(f"/api/activities/{activity['id']}")
+
+    # Activities cannot be purged individually.
+    resp = client.delete(f"/api/recycle-bin/activities/{activity['id']}/purge")
+    assert resp.status_code == 400
+    assert "fix" in resp.json()["detail"]
 
 
 def test_purge_deal_removes_its_activities(client):
@@ -248,7 +326,6 @@ def test_purge_deal_removes_its_activities(client):
     client.delete(f"/api/deals/{deal['id']}")
     bin_before = client.get("/api/recycle-bin").json()
     assert len(bin_before["deals"]) == 1
-    assert len(bin_before["activities"]) == 1
 
     resp = client.delete(f"/api/recycle-bin/deals/{deal['id']}/purge")
     assert resp.status_code == 200
@@ -257,21 +334,3 @@ def test_purge_deal_removes_its_activities(client):
     # The deal's activities were hard-removed with it (they no longer exist).
     bin_after = client.get("/api/recycle-bin").json()
     assert len(bin_after["deals"]) == 0
-    assert len(bin_after["activities"]) == 0
-
-
-def test_purge_activity_hard_removes(client):
-    org = client.post("/api/organizations", json={"name": "Acme"}).json()
-    contact = client.post(
-        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
-    ).json()
-    activity = client.post(
-        "/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"}
-    ).json()
-    client.delete(f"/api/activities/{activity['id']}")
-
-    resp = client.delete(f"/api/recycle-bin/activities/{activity['id']}/purge")
-    assert resp.status_code == 200
-    assert _count(models.activities) == 0
-    bin_after = client.get("/api/recycle-bin").json()
-    assert len(bin_after["activities"]) == 0

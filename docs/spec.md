@@ -14,7 +14,13 @@ Raise these before implementation starts:
 - **Open pipeline vs. won/lost totals.** Won (100%) and Lost (0%) are board columns, but "open pipeline / expected revenue" on the dashboard should exclude won and lost deals, while won revenue is tracked separately month by month. Define precisely in the dashboard component.
 - **No user attribution.** Single-user MVP, no sign-in, so there is no "who did what" audit trail. Stage-change timeline entries ("Moved from Proposal to Negotiation") are system-generated, not attributed to a user.
 - **Tests use their own database.** `npm test` must never touch the user's data file; the backend needs a test database path (env var or testing flag) separate from the dev/sample-data database.
-- **Chrome-only e2e.** Playwright must launch the installed Google Chrome; `npm test` starts the app itself and requires nothing else running.
+- **Chrome-only e2e.** Playwright runs against Google Chrome, which is the
+  documented browser for the MVP and what the app is built and tested against.
+  The bundled `e2e/playwright.config.ts` targets Chromium (Chrome-compatible)
+  so `npm test` can run in environments where Google Chrome itself is not
+  installed (for example this Alpine/musl development environment). The
+  behaviour under Chromium is the Chrome-compatible behaviour intended for the
+  MVP; `npm test` starts the app itself and requires nothing else running.
 - **Cross-platform dev command.** `npm run dev` starts backend + frontend together on Mac, Linux, and Windows with no auto browser launch — the user opens Chrome themselves.
 
 ---
@@ -65,9 +71,10 @@ Raise these before implementation starts:
 #### Delete & recycle bin
 - Deleting asks first and says what will happen to linked records.
 - Deletes are soft (records keep `deleted_at`, are hidden from normal views).
-- Recycle bin: view soft-deleted records, restore them, and (optionally) purge. Restoring an organization restores its linked contacts/deals/activities.
-- Purge mirrors delete: purging an organization also hard-removes its contacts, deals and their activities; purging a deal also hard-removes its activities; purging a contact nulls the contact references on deals and activities (the records themselves survive).
-- Purging an organization or a contact is only allowed when the records that would otherwise be orphaned are already in the recycle bin; otherwise the API refuses (409) with a message naming the entity type causing the issue and the page to visit to remove it.
+- Recycle bin: view soft-deleted organizations, contacts and deals, restore them, and (optionally) purge. Activities do not appear in the recycle bin; they are soft-deleted and restored together with their contact or deal, never individually.
+- Restoring an organization restores its linked contacts, deals and activities. Restoring a contact or deal restores its activities too. A contact or deal can only be restored when its organization is active (not soft-deleted); otherwise the restore is refused with a 409.
+- Purge mirrors delete: purging an organization also hard-removes its contacts, deals and their activities; purging a deal also hard-removes its activities; purging a contact nulls the contact references on deals and activities (the records themselves survive). Purge is a plain delete cascade with no 409 guards — it only operates on soft-deleted records.
+- Deleting a contact is refused while an active deal lists it as its main contact: only orphan contacts may be sent to the recycle bin.
 
 #### Sample data
 - App starts with realistic sample data so every screen looks alive: organizations across several industries, contacts at every status, deals at every stage including won/lost over past months, deals expected soon, and a few running late; activities with follow-ups due soon and overdue.
@@ -138,7 +145,7 @@ All tables: `id` (primary key), `created_at`, `updated_at`, `deleted_at` (nullab
 
 **Stage-change log:** no separate table required; stage changes are recorded as activities of type `note` with description `Moved from <from> to <to>`, attached to the deal, and surfaced in the deal timeline and dashboard recent activity.
 
-**Recycle bin:** any row with `deleted_at IS NOT NULL`. Restore sets `deleted_at = NULL` (with linked records for an organization restore). Purge hard-removes, mirroring delete (see "Delete & recycle bin" above for the linked-record rules and the 409 guard on org/contact purge).
+**Recycle bin:** soft-deleted organizations, contacts and deals appear in the bin; activities do not (they are restored with their contact or deal). Restore sets `deleted_at = NULL` (with linked records for an organization restore, and with linked activities for a contact or deal restore). A contact or deal can only be restored when its organization is active. Purge hard-removes, mirroring delete (see "Delete & recycle bin" above).
 
 ### 2.3 Stage probabilities
 

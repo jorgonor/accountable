@@ -73,6 +73,18 @@ test.describe('Recycle bin: restore (ticket suite 7)', () => {
   });
 
   test('restoring a contact brings it back', async ({ page }) => {
+    // Robin Park is the main contact of 2 active deals, so she cannot be
+    // deleted until those deals are gone.
+    await page.goto('/contacts');
+    await page.getByRole('button', { name: 'Delete Robin Park' }).click();
+    await expect(page.getByRole('alert')).toContainText('Cannot delete');
+
+    await page.goto('/deals');
+    await page.getByRole('button', { name: 'Delete Globex line upgrade' }).click();
+    await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete Globex maintenance' }).click();
+    await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
+
     await page.goto('/contacts');
     await page.getByRole('button', { name: 'Delete Robin Park' }).click();
     await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
@@ -106,7 +118,7 @@ test.describe('Recycle bin: restore (ticket suite 7)', () => {
     await expect(rows(page).filter({ hasText: 'Globex audit' })).toHaveCount(1);
   });
 
-  test('restoring an activity brings it back to its timeline', async ({ page }) => {
+  test('deleting an activity removes it from the timeline; it is not in the recycle bin', async ({ page }) => {
     // Delete the activity logged with Dana Reed from her timeline.
     await page.goto('/contacts');
     await page.getByRole('link', { name: 'Dana Reed' }).click();
@@ -116,22 +128,13 @@ test.describe('Recycle bin: restore (ticket suite 7)', () => {
     await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(page.locator('.empty-state').filter({ hasText: 'Nothing logged yet.' })).toBeVisible();
 
-    // It waits in the recycle bin…
+    // Activities do not appear in the recycle bin and cannot be restored
+    // individually: they come back only when their contact or deal is restored.
     await page.goto('/recycle-bin');
-    const activity = binItem(page, 'Activities', 'Introductory call with Dana Reed.');
-    await expect(activity).toBeVisible();
-
-    // …and restoring it puts it back on the timeline.
-    await activity.getByRole('button', { name: 'Restore' }).click();
-    await dialog(page).getByRole('button', { name: 'Restore', exact: true }).click();
-    await expect(page.locator('.toast')).toContainText('Restored “Introductory call with Dana Reed.”');
-
-    await page.goto('/contacts');
-    await page.getByRole('link', { name: 'Dana Reed' }).click();
-    await expect(page.locator('.timeline .timeline-item')).toHaveCount(1);
-    await expect(page.locator('.timeline .timeline-item').first()).toContainText(
-      'Introductory call with Dana Reed.',
-    );
+    await expect(
+      page.locator('.bin-section')
+        .filter({ has: page.getByRole('heading', { name: 'Activities', exact: true }) }),
+    ).toHaveCount(0);
   });
 
   test('purging removes a record for good', async ({ page }) => {

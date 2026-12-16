@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { RecycleBinPage } from '../src/pages/RecycleBinPage';
 import { ToastProvider } from '../src/components/Toast';
 import { cleanupMocks } from './helpers';
-import type { Activity, Contact, Deal, Organization } from '../src/types';
+import type { Contact, Deal, Organization } from '../src/types';
 
 afterEach(() => {
   cleanup();
@@ -63,30 +63,12 @@ function deal(partial: Partial<Deal> & { id: number }): Deal {
   };
 }
 
-function activity(partial: Partial<Activity> & { id: number }): Activity {
-  return {
-    id: 0,
-    contact_id: null,
-    deal_id: null,
-    type: 'note',
-    description: 'Something happened.',
-    happened_at: '2026-01-01T00:00:00',
-    follow_up_date: null,
-    done: false,
-    created_at: '2026-01-01T00:00:00',
-    updated_at: '2026-01-01T00:00:00',
-    deleted_at: '2026-12-14T09:00:00',
-    ...partial,
-  };
-}
-
 const binData = {
   organizations: [org({ id: 1, name: 'Acme Corp', deleted_at: '2026-12-14T09:00:00' })],
   contacts: [contact({ id: 1, organization_id: 1, name: 'Dana Reed', deleted_at: '2026-12-14T09:00:00' })],
   deals: [deal({ id: 1, organization_id: 1, name: 'Acme ERP rollout', deleted_at: '2026-12-14T09:00:00' })],
-  // The activity is linked to the contact, so an organization restore cascades
-  // to it (the confirmation states 1 contact, 1 deal and 1 activity).
-  activities: [activity({ id: 1, contact_id: 1, description: 'Intro call with Dana Reed', deleted_at: '2026-12-14T09:00:00' })],
+  // Activities do not appear in the recycle bin; they are restored with their
+  // contact or deal.
 };
 
 function renderRecycleBin(routes: Record<string, unknown>) {
@@ -133,14 +115,16 @@ describe('RecycleBinPage', () => {
 
     expect(screen.getByText('Dana Reed')).toBeDefined();
     expect(screen.getByText('Acme ERP rollout')).toBeDefined();
-    expect(screen.getByText('Intro call with Dana Reed')).toBeDefined();
+
+    // Activities do not appear in the recycle bin.
+    expect(screen.queryByText('Intro call with Dana Reed')).toBeNull();
 
     // Each record shows when it was deleted.
     expect(screen.getAllByText(/^Deleted /).length).toBeGreaterThan(0);
 
-    // Restore and purge actions per record.
-    expect(screen.getAllByRole('button', { name: 'Restore' })).toHaveLength(4);
-    expect(screen.getAllByRole('button', { name: 'Purge' })).toHaveLength(4);
+    // Restore and purge actions per record (organization, contact, deal).
+    expect(screen.getAllByRole('button', { name: 'Restore' })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: 'Purge' })).toHaveLength(3);
   });
 
   test('restoring a contact issues the restore request and confirms', async () => {
@@ -192,8 +176,9 @@ describe('RecycleBinPage', () => {
     const orgRow = screen.getByText('Acme Corp').closest('li');
     await fireEvent.click(within(orgRow!).getByRole('button', { name: 'Restore' }));
     const dialog = await screen.findByRole('dialog');
-    // Linked: 1 contact, 1 deal, 1 activity.
-    expect(within(dialog).getByText(/also restoring 1 contact, 1 deal and 1 activity/i)).toBeDefined();
+    // Linked: 1 contact and 1 deal (activities are restored with the
+    // organization but are not listed in the bin).
+    expect(within(dialog).getByText(/also restoring 1 contact and 1 deal/i)).toBeDefined();
 
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
     await waitFor(() => {

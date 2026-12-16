@@ -137,8 +137,10 @@ describe('pipeline board', () => {
     fireEvent.drop(screen.getByTestId('pipeline-column-deals-qualified'));
 
     expect(prompt).toHaveBeenCalled();
-    expect(String(prompt.mock.calls[0][0])).toContain('Qualified');
-    expect(String(prompt.mock.calls[0][1])).toBe('10');
+    const call = String(prompt.mock.calls[0][0]);
+    expect(call).toContain('Qualified');
+    expect(call).toContain('Moving from probability 10 to stage default 25');
+    expect(String(prompt.mock.calls[0][1])).toBe('25');
 
     await waitFor(() =>
       expect(screen.getByTestId('deal-card-1').getAttribute('data-stage')).toBe('qualified'),

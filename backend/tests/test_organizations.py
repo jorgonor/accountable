@@ -103,3 +103,15 @@ def test_delete_nonexistent_organization(client):
     resp = client.delete("/api/organizations/999999")
     assert resp.status_code == 404
     assert "fix" in resp.json()["detail"]
+
+
+def test_delete_already_soft_deleted_organization(client):
+    resp = client.post("/api/organizations", json={"name": "Acme"})
+    oid = resp.json()["id"]
+
+    client.delete(f"/api/organizations/{oid}")
+    # Already soft-deleted: deleting again is a 404, not a silent overwrite of
+    # deleted_at.
+    resp = client.delete(f"/api/organizations/{oid}")
+    assert resp.status_code == 404
+    assert "fix" in resp.json()["detail"]

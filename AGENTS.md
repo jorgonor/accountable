@@ -18,3 +18,8 @@ Run all unit and end-to-end tests:
 npm test
 ```
 This runs backend tests (`pytest`), frontend tests (`vitest`), and Playwright E2E tests (`playwright`), failing if any suite fails.
+
+## Line endings
+
+CRLF is the repo standard line end for all text files
+Do not reformat files to LF, and do not commit mixed line endings.

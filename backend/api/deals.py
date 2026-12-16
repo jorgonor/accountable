@@ -7,12 +7,25 @@ Error responses include a fix/next step.
 """
 
 from datetime import date, datetime
+import tomllib
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select, update
 
 from backend.database import engine
 from backend import models
+
+_CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.toml"
+
+
+def _load_config() -> dict:
+    """Load backend configuration from ``config.toml`` (stdlib tomllib)."""
+    with open(_CONFIG_PATH, "rb") as f:
+        return tomllib.load(f)
+
+
+STAGE_DEFAULT_PROBABILITY = _load_config().get("stage_default_probability", {})
 
 router = APIRouter(prefix="/deals", tags=["deals"])
 
@@ -196,15 +209,21 @@ def update_deal(deal_id: int, payload: dict):
         previous_stage = deal["stage"]
         stage_changed = "stage" in fields and fields["stage"] != previous_stage
 
-        # Stage change: store the probability provided by the frontend as-is,
-        # and write a "Moved from X to Y" activity note attached to the deal.
+        # Stage change: the probability defaults to the new stage's default
+        # (a manually provided value is stored and kept until the next stage
+        # change). Write a "Moved from X to Y" activity note attached to the deal.
         if stage_changed:
+            new_stage = fields["stage"]
+            if "probability" not in fields:
+                fields["probability"] = STAGE_DEFAULT_PROBABILITY.get(
+                    new_stage, deal.get("probability", 0)
+                )
             conn.execute(
                 _ACTIVITIES.insert().values(
                     contact_id=None,
                     deal_id=deal_id,
                     type="note",
-                    description=f"Moved from {previous_stage} to {fields['stage']}",
+                    description=f"Moved from {previous_stage} to {new_stage}",
                     happened_at=now,
                     follow_up_date=None,
                     done=False,
@@ -227,7 +246,9 @@ def update_deal(deal_id: int, payload: dict):
 def delete_deal(deal_id: int):
     """Soft-delete a deal and its activities."""
     with engine.begin() as conn:
-        deal = conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()
+        deal = conn.execute(
+            select(TABLE).where(TABLE.c.id == deal_id, TABLE.c.deleted_at.is_(None))
+        ).mappings().first()
         if deal is None:
             raise _not_found("Deal")
         now = datetime.now()

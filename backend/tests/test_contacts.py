@@ -51,6 +51,20 @@ def test_update_and_soft_delete_contact(client):
     assert len(resp.json()["contacts"]) == 1
 
 
+def test_delete_already_soft_deleted_contact(client):
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
+    contact = client.post(
+        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+    ).json()
+
+    client.delete(f"/api/contacts/{contact['id']}")
+    # Already soft-deleted: deleting again is a 404, not a silent overwrite of
+    # deleted_at.
+    resp = client.delete(f"/api/contacts/{contact['id']}")
+    assert resp.status_code == 404
+    assert "fix" in resp.json()["detail"]
+
+
 def _count(table):
     with engine.connect() as conn:
         return len(conn.execute(table.select()).mappings().all())

@@ -113,7 +113,9 @@ def delete_organization(org_id: int):
     Returns the affected linked records so the frontend can confirm.
     """
     with engine.begin() as conn:
-        org = conn.execute(select(TABLE).where(TABLE.c.id == org_id)).mappings().first()
+        org = conn.execute(
+            select(TABLE).where(TABLE.c.id == org_id, TABLE.c.deleted_at.is_(None))
+        ).mappings().first()
         if org is None:
             raise _not_found("Organization")
 

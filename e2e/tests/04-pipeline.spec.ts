@@ -6,7 +6,17 @@
 // starts at that stage, and late deals stand out.
 
 import { test, expect } from '../helpers/fixtures';
+import { FRONTEND_PORT } from '../helpers/app';
 import { dateString } from '../helpers/format';
+
+const API = `http://localhost:${FRONTEND_PORT}/api`;
+
+const OPEN_STAGES = new Set(['new', 'qualified', 'proposal', 'negotiation']);
+
+interface DealRow {
+  stage: string;
+  expected_close_date: string | null;
+}
 
 function column(page: import('@playwright/test').Page, stage: string) {
   return page.locator(`[data-testid="pipeline-column-${stage}"]`);
@@ -172,6 +182,17 @@ test.describe('Pipeline board (criterion 4)', () => {
   test('late deals stand out', async ({ page }) => {
     // A deal still open after its expected close date stands out…
     await page.goto('/deals');
+
+    // The sample data already contains deals running late; the dashboard's
+    // late-deal count starts from those, before the test adds its own.
+    const seededDeals = (await (await page.request.get(`${API}/deals`)).json()) as DealRow[];
+    const seededLate = seededDeals.filter(
+      (deal) =>
+        OPEN_STAGES.has(deal.stage) &&
+        deal.expected_close_date !== null &&
+        deal.expected_close_date < dateString(),
+    ).length;
+
     await page.getByRole('button', { name: 'Add deal', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.locator('#deal-name').fill('Overdue project');
@@ -198,10 +219,10 @@ test.describe('Pipeline board (criterion 4)', () => {
       'This deal is still open after its expected close date.',
     );
 
-    // The dashboard counts it.
+    // The dashboard counts it — plus the sample deals already running late.
     await page.locator('nav[aria-label="Main"]').getByRole('link', { name: 'Dashboard' }).click();
     await expect(
       page.locator('.metric').filter({ hasText: 'Deals running late' }).locator('.value'),
-    ).toHaveText('1');
+    ).toHaveText(String(seededLate + 1));
   });
 });

@@ -92,3 +92,20 @@ def test_update_and_soft_delete_activity(client):
     assert resp.status_code == 200
     assert resp.json()["activity"]["deleted_at"] is not None
     assert _active_count(models.activities) == 0
+
+
+def test_delete_already_soft_deleted_activity(client):
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
+    contact = client.post(
+        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+    ).json()
+    activity = client.post(
+        "/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "call", "done": False}
+    ).json()
+
+    client.delete(f"/api/activities/{activity['id']}")
+    # Already soft-deleted: deleting again is a 404, not a silent overwrite of
+    # deleted_at.
+    resp = client.delete(f"/api/activities/{activity['id']}")
+    assert resp.status_code == 404
+    assert "fix" in resp.json()["detail"]

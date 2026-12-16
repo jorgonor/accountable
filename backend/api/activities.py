@@ -170,7 +170,9 @@ def update_activity(activity_id: int, payload: dict):
 def delete_activity(activity_id: int):
     """Soft-delete an activity."""
     with engine.begin() as conn:
-        row = conn.execute(select(TABLE).where(TABLE.c.id == activity_id)).mappings().first()
+        row = conn.execute(
+            select(TABLE).where(TABLE.c.id == activity_id, TABLE.c.deleted_at.is_(None))
+        ).mappings().first()
         if row is None:
             raise _not_found("Activity")
         now = datetime.now()

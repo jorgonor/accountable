@@ -88,3 +88,18 @@ def test_soft_delete_deal(client):
     assert resp.status_code == 200
     assert resp.json()["deal"]["deleted_at"] is not None
     assert _active_count(models.deals) == 0
+
+
+def test_delete_already_soft_deleted_deal(client):
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
+    deal = client.post(
+        "/api/deals",
+        json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 1000, "probability": 10},
+    ).json()
+
+    client.delete(f"/api/deals/{deal['id']}")
+    # Already soft-deleted: deleting again is a 404, not a silent overwrite of
+    # deleted_at.
+    resp = client.delete(f"/api/deals/{deal['id']}")
+    assert resp.status_code == 404
+    assert "fix" in resp.json()["detail"]

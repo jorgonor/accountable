@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { api, errorMessage, type RecycleBin } from '../lib/api';
 import { useResource } from '../lib/hooks';
 import { formatCurrency, formatDateTime, formatNumber } from '../lib/format';
-import type { Activity, Contact, Deal, Organization } from '../types';
+import type { Contact, Deal, Organization } from '../types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorNotice } from '../components/ErrorNotice';
@@ -37,8 +37,8 @@ function enumerateList(parts: string[]): string {
 // What purging does to the record and its linked records. Purge mirrors
 // delete: an organization purge also hard-removes its contacts, deals and
 // their activities; a deal purge also hard-removes its activities; a contact
-// purge nulls the contact references on deals and activities (and is only
-// allowed once any active deals that reference it have been deleted).
+// purge nulls the contact references on deals and activities. Purge only
+// operates on soft-deleted records.
 function purgeMessage(type: string, name: string): React.ReactNode {
   switch (type) {
     case 'organizations':
@@ -53,7 +53,7 @@ function purgeMessage(type: string, name: string): React.ReactNode {
       return (
         <>
           <p>Permanently delete “{name}”.</p>
-          <p>Active deals that list this contact as their main contact must be deleted first.</p>
+          <p>Deals that list this contact as their main contact are kept, with the contact reference cleared.</p>
           <p>This cannot be undone, and the record will be gone for good.</p>
         </>
       );
@@ -80,19 +80,9 @@ function restoreMessage(type: string, id: number, name: string, bin: RecycleBin 
     case 'organizations': {
       const contacts = (bin?.contacts ?? []).filter((c) => c.organization_id === id).length;
       const deals = (bin?.deals ?? []).filter((d) => d.organization_id === id).length;
-      let activities = 0;
-      const contactIds = (bin?.contacts ?? []).filter((c) => c.organization_id === id).map((c) => c.id);
-      const dealIds = (bin?.deals ?? []).filter((d) => d.organization_id === id).map((d) => d.id);
-      if (contactIds.length) {
-        activities += (bin?.activities ?? []).filter((a) => a.contact_id !== null && contactIds.includes(a.contact_id)).length;
-      }
-      if (dealIds.length) {
-        activities += (bin?.activities ?? []).filter((a) => a.deal_id !== null && dealIds.includes(a.deal_id)).length;
-      }
       const parts: string[] = [];
       if (contacts) parts.push(`${formatNumber(contacts)} ${contacts === 1 ? 'contact' : 'contacts'}`);
       if (deals) parts.push(`${formatNumber(deals)} ${deals === 1 ? 'deal' : 'deals'}`);
-      if (activities) parts.push(`${formatNumber(activities)} ${activities === 1 ? 'activity' : 'activities'}`);
       const linked = parts.length ? `, also restoring ${enumerateList(parts)}` : '';
       return (
         <>
@@ -105,8 +95,6 @@ function restoreMessage(type: string, id: number, name: string, bin: RecycleBin 
       return <p>Restoring “{name}” brings this contact back.</p>;
     case 'deals':
       return <p>Restoring “{name}” brings this deal back.</p>;
-    case 'activities':
-      return <p>Restoring “{name}” brings this activity back.</p>;
     default:
       return <p>Restoring “{name}”.</p>;
   }
@@ -121,16 +109,14 @@ export function RecycleBinPage() {
   const organizations = bin.data?.organizations ?? [];
   const contacts = bin.data?.contacts ?? [];
   const deals = bin.data?.deals ?? [];
-  const activities = bin.data?.activities ?? [];
 
   const allRecords = useMemo(() => {
-    const result: Array<{ type: string; record: Organization | Contact | Deal | Activity }> = [];
+    const result: Array<{ type: string; record: Organization | Contact | Deal }> = [];
     for (const org of organizations) result.push({ type: 'organizations', record: org });
     for (const contact of contacts) result.push({ type: 'contacts', record: contact });
     for (const deal of deals) result.push({ type: 'deals', record: deal });
-    for (const activity of activities) result.push({ type: 'activities', record: activity });
     return result;
-  }, [organizations, contacts, deals, activities]);
+  }, [organizations, contacts, deals]);
 
   const empty = allRecords.length === 0;
 
@@ -329,58 +315,6 @@ export function RecycleBinPage() {
                             id: deal.id,
                             name: deal.name,
                             message: purgeMessage('deals', deal.name),
-                          })
-                        }
-                      >
-                        Purge
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {activities.length > 0 && (
-            <section className="bin-section">
-              <h2>Activities</h2>
-              <ul className="bin-list">
-                {activities.map((activity) => (
-                  <li key={activity.id} className="bin-item">
-                    <div className="bin-item-body">
-                      <div className="bin-item-name">{activity.description}</div>
-                      <div className="bin-item-meta">
-                        {activity.type.charAt(0).toUpperCase() + activity.type.slice(1)} ·
-                        Deleted {formatDateTime(activity.deleted_at ?? '')}
-                      </div>
-                    </div>
-                    <div className="bin-item-actions">
-                      <button
-                        type="button"
-                        className="button"
-                        disabled={saving('restore', 'activities', activity.id)}
-                        onClick={() =>
-                          setPending({
-                            action: 'restore',
-                            type: 'activities',
-                            id: activity.id,
-                            name: activity.description,
-                            message: restoreMessage('activities', activity.id, activity.description, bin.data),
-                          })
-                        }
-                      >
-                        Restore
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-danger"
-                        disabled={saving('purge', 'activities', activity.id)}
-                        onClick={() =>
-                          setPending({
-                            action: 'purge',
-                            type: 'activities',
-                            id: activity.id,
-                            name: activity.description,
-                            message: purgeMessage('activities', activity.description),
                           })
                         }
                       >

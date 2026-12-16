@@ -113,6 +113,16 @@ export function ContactsPage() {
         api.deals.list(),
       ]);
       const dealCount = deals.filter((deal) => deal.contact_id === contact.id).length;
+      if (dealCount > 0) {
+        // An active deal lists this contact as its main contact, so the
+        // backend refuses the soft-delete: only orphan contacts may be
+        // removed. Surface that here instead of opening a confirm that would
+        // just be rejected.
+        setDeleteError(
+          `Cannot delete “${contact.name}”: ${dealCount} active deal(s) list it as their main contact. Delete those deals first, then delete the contact.`,
+        );
+        return;
+      }
       setDeleteInfo({ contact, activityCount: activities.length, dealCount });
     } catch (err) {
       setDeleteError(errorMessage(err));
@@ -238,9 +248,7 @@ export function ContactsPage() {
           deleteInfo ? (
             <p>
               Deleting this contact hides {formatNumber(deleteInfo.activityCount)}{' '}
-              {deleteInfo.activityCount === 1 ? 'activity' : 'activities'} logged with them.{' '}
-              {formatNumber(deleteInfo.dealCount)} {deleteInfo.dealCount === 1 ? 'deal names' : 'deals name'}{' '}
-              this contact as their main contact; those deals are not deleted.
+              {deleteInfo.activityCount === 1 ? 'activity' : 'activities'} logged with them.
             </p>
           ) : null
         }

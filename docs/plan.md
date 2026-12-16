@@ -29,7 +29,7 @@ Everything below is new unless marked (edit). The app does not exist yet; `docs/
   - `activities.py` — GET/POST list (`?contact_id=` / `?deal_id=`), GET/PATCH/DELETE one.
   - `dashboard.py` — GET aggregates: won revenue by month, open pipeline expected revenue (excludes won/lost), funnel value by stage, recent activity, upcoming/overdue follow-ups.
   - `pipeline.py` — GET deals grouped by stage with `position` (board payload).
-  - `recycle_bin.py` — GET soft-deleted records; POST restore (organization restore cascades to linked records); DELETE purge (hard-remove).
+  - `recycle_bin.py` — GET soft-deleted organizations, contacts and deals (activities do not appear); POST restore (organization restore cascades to linked contacts, deals and activities; contact/deal restore restores their activities; a contact or deal can only be restored when its organization is active); DELETE purge (plain child-first delete cascade, no 409 guards; activities cannot be restored or purged individually).
 - `tests/` (new) — pytest unit tests: soft-delete cascade, stage-change probability defaults, pipeline position reindexing, dashboard aggregates; runs against the test database.
 
 ### Frontend (`frontend/`)
@@ -73,7 +73,7 @@ One column per stage (New, Qualified, Proposal, Negotiation, Won, Lost); deal ca
 Line chart: deals won and revenue won month by month. Bar chart: funnel value by stage (and/or open pipeline expected revenue). Pipeline visual (board summary). Recent activity list. Follow-ups shown as upcoming or overdue tasks until marked done. All figures recompute when a deal is marked won/lost or a follow-up is added/done; open pipeline excludes won and lost deals; won revenue tracked separately month by month.
 
 ### Phase 7 — Recycle bin
-View soft-deleted records; restore (organization restore restores linked contacts/deals/activities); optional purge; confirmation states what will happen to linked records.
+View soft-deleted organizations, contacts and deals; restore (organization restore restores linked contacts/deals/activities; contact/deal restore restores their activities; a contact or deal can only be restored when its organization is active); optional purge; confirmation states what will happen to linked records. Activities do not appear in the bin and cannot be restored or purged individually — they are restored with their contact or deal.
 
 ### Phase 8 — Frontend unit tests (Vitest)
 Complete component, chart and DnD test coverage; run as part of `npm test`.

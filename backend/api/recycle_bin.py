@@ -1,21 +1,26 @@
 """Recycle bin API router.
 
-GET soft-deleted records. POST restore (an organization restore restores its
-linked contacts, deals and activities). DELETE purge (hard-remove).
+GET soft-deleted organizations, contacts and deals. POST restore (an
+organization restore restores its linked contacts, deals and activities).
+DELETE purge (hard-remove).
+
+Activities do not appear in the recycle bin and cannot be restored or purged
+individually: they are soft-deleted and restored together with their contact
+or deal.
 
 Purge mirrors delete: an organization purge also hard-removes its linked
 contacts, deals and their activities; a deal purge also hard-removes its
 activities; a contact purge nulls the contact references on deals and
-activities. Purge of an organization or a contact is only allowed when the
-records that would otherwise be orphaned are already soft-deleted (in the
-recycle bin); otherwise the response is a 409 naming the entity type causing
-the issue and the page to visit to remove it.
+activities. Purge is a plain delete cascade: since restore and purge only
+operate on soft-deleted records, and delete is gated so only orphan records
+reach the recycle bin, there are no 409 guards at purge time — purging simply
+removes the record (and its owned children).
 """
 
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import func, select, update, delete
+from sqlalchemy import select, update, delete
 
 from backend.database import engine
 from backend import models
@@ -57,22 +62,29 @@ def _conflict(error: str, fix: str) -> HTTPException:
     return HTTPException(status_code=409, detail={"error": error, "fix": fix})
 
 
-def _plural(count: int, singular: str, plural: str) -> str:
-    return singular if count == 1 else plural
+def _require_active_org(conn, org_id: int) -> None:
+    """Refuse with 409 if the organization is soft-deleted or missing.
 
-
-def _count_active(conn, table, *conditions) -> int:
-    query = select(func.count()).select_from(table)
-    if conditions:
-        query = query.where(*conditions)
-    return conn.execute(query).scalar_one()
+    A contact or deal can only be restored when its organization is active;
+    restoring it into a soft-deleted organization would leave it orphaned.
+    """
+    org = conn.execute(
+        select(models.organizations).where(models.organizations.c.id == org_id)
+    ).mappings().first()
+    if org is None or org["deleted_at"] is not None:
+        raise _conflict(
+            "Cannot restore this record: its organization is not active.",
+            "Restore the organization first, then restore this record.",
+        )
 
 
 @router.get("")
 def get_recycle_bin():
     result = {}
     with engine.connect() as conn:
-        for table in TABLES:
+        # Activities do not appear in the recycle bin: they are restored with
+        # their contact or deal, never individually.
+        for table in (models.organizations, models.contacts, models.deals):
             rows = conn.execute(
                 select(table).where(table.c.deleted_at.is_not(None)).order_by(table.c.deleted_at.desc())
             ).mappings().all()
@@ -82,10 +94,28 @@ def get_recycle_bin():
 
 @router.post("/{type_}/{record_id}/restore")
 def restore_record(type_: str, record_id: int):
+    """Restore a soft-deleted record.
+
+    Only organizations, contacts and deals can be restored. Activities are
+    restored together with their contact or deal, never individually.
+
+    A deal or contact can only be restored when its organization is active
+    (not soft-deleted); otherwise the restore is refused with a 409.
+    """
+    if type_ == "activities":
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": "Activities cannot be restored individually",
+                "fix": "Activities are restored when their contact or deal is restored.",
+            },
+        )
     table = _table_for(type_)
     now = datetime.now()
     with engine.begin() as conn:
-        row = conn.execute(select(table).where(table.c.id == record_id)).mappings().first()
+        row = conn.execute(
+            select(table).where(table.c.id == record_id, table.c.deleted_at.is_not(None))
+        ).mappings().first()
         if row is None:
             raise _not_found(type_)
 
@@ -136,6 +166,32 @@ def restore_record(type_: str, record_id: int):
                     .values(deleted_at=None, updated_at=now)
                 )
 
+        elif table is models.contacts:
+            org_id = row["organization_id"]
+            _require_active_org(conn, org_id)
+            # Restore the contact and its soft-deleted activities.
+            conn.execute(
+                update(models.activities)
+                .where(
+                    models.activities.c.contact_id == record_id,
+                    models.activities.c.deleted_at.is_not(None),
+                )
+                .values(deleted_at=None, updated_at=now)
+            )
+
+        elif table is models.deals:
+            org_id = row["organization_id"]
+            _require_active_org(conn, org_id)
+            # Restore the deal and its soft-deleted activities.
+            conn.execute(
+                update(models.activities)
+                .where(
+                    models.activities.c.deal_id == record_id,
+                    models.activities.c.deleted_at.is_not(None),
+                )
+                .values(deleted_at=None, updated_at=now)
+            )
+
         conn.execute(
             update(table).where(table.c.id == record_id).values(deleted_at=None, updated_at=now)
         )
@@ -146,38 +202,13 @@ def restore_record(type_: str, record_id: int):
 def _purge_organization(conn, org_id: int) -> None:
     """Hard-remove an organization and its whole family, child-first.
 
-    Purge is only allowed when the organization's contacts and deals are all
-    soft-deleted (in the recycle bin) — deleting an organization cascades, so
-    that is the normal state. Active linked records block the purge with a
-    message naming the entity type and the page to delete them from.
+    Purge is a plain delete cascade: the organization's activities, deals and
+    contacts are hard-removed (child-first so the SQLite foreign keys, which
+    use ON DELETE NO ACTION, are satisfied), then the organization itself.
+    Since only soft-deleted records can reach the recycle bin and delete is
+    gated so only orphan records get there, there are no 409 guards here —
+    purging simply removes everything that belongs to the organization.
     """
-    active_contacts = _count_active(
-        conn,
-        models.contacts,
-        models.contacts.c.organization_id == org_id,
-        models.contacts.c.deleted_at.is_(None),
-    )
-    if active_contacts:
-        raise _conflict(
-            f"Cannot purge this organization: it still has {active_contacts} active "
-            f"{_plural(active_contacts, 'contact', 'contacts')}.",
-            "Go to the Contacts page and delete them first so they are in the "
-            "recycle bin too, then purge the organization.",
-        )
-    active_deals = _count_active(
-        conn,
-        models.deals,
-        models.deals.c.organization_id == org_id,
-        models.deals.c.deleted_at.is_(None),
-    )
-    if active_deals:
-        raise _conflict(
-            f"Cannot purge this organization: it still has {active_deals} active "
-            f"{_plural(active_deals, 'deal', 'deals')}.",
-            "Go to the Deals page and delete them first so they are in the "
-            "recycle bin too, then purge the organization.",
-        )
-
     contact_ids = [
         row
         for row in conn.execute(
@@ -190,9 +221,7 @@ def _purge_organization(conn, org_id: int) -> None:
             select(models.deals.c.id).where(models.deals.c.organization_id == org_id)
         ).scalars()
     ]
-    # Activities first (they reference contacts and deals), then deals (they
-    # reference contacts), then contacts (they reference the org), then the
-    # org — child-first order so the FK constraints are satisfied.
+    # Activities first (they reference contacts and deals).
     if contact_ids:
         conn.execute(
             delete(models.activities).where(models.activities.c.contact_id.in_(contact_ids))
@@ -201,6 +230,19 @@ def _purge_organization(conn, org_id: int) -> None:
         conn.execute(
             delete(models.activities).where(models.activities.c.deal_id.in_(deal_ids))
         )
+    # Null the main-contact reference on every deal (of any organization) that
+    # lists a purged contact, so removing the contacts cannot violate the
+    # deals.contact_id foreign key. Those deals survive, mirroring the fact
+    # that removing a contact does not delete its deals.
+    if contact_ids:
+        conn.execute(
+            update(models.deals)
+            .where(models.deals.c.contact_id.in_(contact_ids))
+            .values(contact_id=None)
+        )
+    # Deals (they reference contacts and the org), then contacts (they
+    # reference the org), then the org — child-first so the FK constraints are
+    # satisfied.
     if deal_ids:
         conn.execute(delete(models.deals).where(models.deals.c.id.in_(deal_ids)))
     if contact_ids:
@@ -211,25 +253,12 @@ def _purge_organization(conn, org_id: int) -> None:
 def _purge_contact(conn, contact_id: int) -> None:
     """Hard-remove a contact, nulling references so nothing dangles.
 
-    Purge is only allowed when no active deal lists the contact as its main
-    contact; active deals block the purge with a message naming the entity
-    type and the page to delete them from. References on deals and activities
-    are nulled (the records themselves survive), mirroring the fact that
-    deleting a contact does not delete its deals or activities.
+    Purge is a plain delete cascade: the contact's reference is nulled on the
+    deals and activities that list it (those records survive), then the
+    contact itself is hard-removed. Since delete is gated so only orphan
+    contacts (no active deal listing them as main contact) reach the recycle
+    bin, there are no 409 guards here — purging simply removes the contact.
     """
-    active_deals = _count_active(
-        conn,
-        models.deals,
-        models.deals.c.contact_id == contact_id,
-        models.deals.c.deleted_at.is_(None),
-    )
-    if active_deals:
-        raise _conflict(
-            f"Cannot purge this contact: it is still the main contact of "
-            f"{active_deals} active {_plural(active_deals, 'deal', 'deals')}.",
-            "Go to the Deals page and delete them first so they are in the "
-            "recycle bin too, then purge the contact.",
-        )
     now = datetime.now()
     conn.execute(
         update(models.deals)
@@ -254,17 +283,24 @@ def _purge_deal(conn, deal_id: int) -> None:
 def purge_record(type_: str, record_id: int):
     """Hard-remove a soft-deleted record.
 
-    Purge mirrors delete: an organization purge also hard-removes its linked
-    contacts, deals and their activities; a deal purge also hard-removes its
-    activities; a contact purge nulls the contact references on deals and
-    activities. Purge of an organization or a contact is only allowed when the
-    records that would otherwise be orphaned are already soft-deleted (in the
-    recycle bin); otherwise the response is a 409 naming the entity type
-    causing the issue and the page to visit to remove it.
+    Only organizations, contacts and deals can be purged. Activities cannot
+    be purged individually: they are removed when their contact or deal is
+    purged. Purge only operates on soft-deleted records; calling it on an
+    active record returns 404.
     """
+    if type_ == "activities":
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": "Activities cannot be purged individually",
+                "fix": "Activities are removed when their contact or deal is purged.",
+            },
+        )
     table = _table_for(type_)
     with engine.begin() as conn:
-        row = conn.execute(select(table).where(table.c.id == record_id)).mappings().first()
+        row = conn.execute(
+            select(table).where(table.c.id == record_id, table.c.deleted_at.is_not(None))
+        ).mappings().first()
         if row is None:
             raise _not_found(type_)
 
@@ -274,8 +310,5 @@ def purge_record(type_: str, record_id: int):
             _purge_contact(conn, record_id)
         elif table is models.deals:
             _purge_deal(conn, record_id)
-        else:
-            # Activities have no inbound references; nothing else to remove.
-            conn.execute(delete(models.activities).where(models.activities.c.id == record_id))
 
     return {"purged": type_, "id": record_id}

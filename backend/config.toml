@@ -1,0 +1,16 @@
+# Accountable application configuration.
+#
+# External configuration for the FastAPI backend, loaded by the API at import
+# time. Kept TOML so it can be read with the standard-library ``tomllib``
+# (Python 3.11+), no extra dependency.
+
+# Default probability of close applied when a deal enters a stage.
+# These percentages come from docs/spec.md section 2.3 and are the source of
+# truth for the backend; edit here and the API picks them up automatically.
+[stage_default_probability]
+new = 10
+qualified = 25
+proposal = 50
+negotiation = 75
+won = 100
+lost = 0

@@ -208,12 +208,11 @@ export function PipelineBoard() {
       let nextProbability: number | undefined;
       if (targetStage !== sourceStage) {
         const current = columns[sourceStage].find((d) => d.id === dealId);
-        const defaultProb = current
-          ? current.probability
-          : STAGE_DEFAULT_PROBABILITY[targetStage];
+        const previousProb = current ? current.probability : 0;
+        const stageDefault = STAGE_DEFAULT_PROBABILITY[targetStage];
         const answer = window.prompt(
-          `Probability of close for stage "${stageLabel(targetStage)}" (0-100):`,
-          String(defaultProb),
+          `Moving from probability ${previousProb} to stage default ${stageDefault}.\nProbability of close for stage "${stageLabel(targetStage)}" (0-100):`,
+          String(stageDefault),
         );
         if (answer === null) {
           return;
@@ -267,12 +266,11 @@ export function PipelineBoard() {
       const targetStage = DEAL_STAGES[currentIdx + 1];
       const targetCol = columns[targetStage];
       const current = columns[deal.stage].find((d) => d.id === deal.id);
-      const defaultProb = current
-        ? current.probability
-        : STAGE_DEFAULT_PROBABILITY[targetStage];
+      const previousProb = current ? current.probability : 0;
+      const stageDefault = STAGE_DEFAULT_PROBABILITY[targetStage];
       const answer = window.prompt(
-        `Probability of close for stage "${stageLabel(targetStage)}" (0-100):`,
-        String(defaultProb),
+        `Moving from probability ${previousProb} to stage default ${stageDefault}.\nProbability of close for stage "${stageLabel(targetStage)}" (0-100):`,
+        String(stageDefault),
       );
       if (answer === null) return;
       const parsed = Number(answer);

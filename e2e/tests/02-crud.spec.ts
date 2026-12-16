@@ -206,12 +206,23 @@ test.describe('Contacts: add, search, sort, edit, delete (criterion 2)', () => {
 
   test('deleting asks first, then soft-deletes the contact', async ({ page }) => {
     await page.goto('/contacts');
+
+    // A contact that is the main contact of active deals cannot be deleted yet:
+    // only orphan contacts reach the recycle bin.
     await page.getByRole('button', { name: 'Delete Robin Park' }).click();
+    await expect(page.getByRole('alert')).toContainText('Cannot delete');
 
-    // Deleting asks first, and says what will happen to the linked records.
+    // Delete those deals first (they go to the recycle bin too).
+    await page.goto('/deals');
+    await page.getByRole('button', { name: 'Delete Globex line upgrade' }).click();
+    await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete Globex maintenance' }).click();
+    await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
+
+    // Now Robin Park has no active deals: deleting succeeds.
+    await page.goto('/contacts');
+    await page.getByRole('button', { name: 'Delete Robin Park' }).click();
     await expect(dialog(page)).toContainText('Delete Robin Park?');
-    await expect(dialog(page)).toContainText('1 activity');
-
     await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
 
     await expect(page.locator('.toast')).toContainText('Deleted Robin Park.');
@@ -220,7 +231,12 @@ test.describe('Contacts: add, search, sort, edit, delete (criterion 2)', () => {
 
     // The deleted contact waits in the recycle bin.
     await page.goto('/recycle-bin');
-    await expect(page.locator('.bin-item-name')).toContainText('Robin Park');
+    await expect(
+      page.locator('.bin-section')
+        .filter({ has: page.getByRole('heading', { name: 'Contacts', exact: true }) })
+        .locator('.bin-item-name')
+        .filter({ hasText: 'Robin Park' }),
+    ).toContainText('Robin Park');
   });
 });
 
@@ -341,6 +357,15 @@ test.describe('Changes are kept (criterion 2)', () => {
     await page.getByRole('button', { name: 'Save organization' }).click();
     await expect(rows(page)).toHaveCount(3);
 
+    await page.goto('/contacts');
+    // Robin Park is the main contact of 2 active deals, so delete her deals first.
+    await page.getByRole('button', { name: 'Delete Robin Park' }).click();
+    await expect(page.getByRole('alert')).toContainText('Cannot delete');
+    await page.goto('/deals');
+    await page.getByRole('button', { name: 'Delete Globex line upgrade' }).click();
+    await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete Globex maintenance' }).click();
+    await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
     await page.goto('/contacts');
     await page.getByRole('button', { name: 'Delete Robin Park' }).click();
     await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
