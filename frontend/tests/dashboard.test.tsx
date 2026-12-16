@@ -55,6 +55,14 @@ const orgs = [
   { id: 2, name: 'Globex', website: null, industry: null, notes: null, created_at: '2026-01-01T00:00:00', updated_at: '2026-01-01T00:00:00', deleted_at: null },
 ];
 
+const tomorrow = new Date();
+tomorrow.setDate(tomorrow.getDate() + 1);
+const tomorrowString = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+
+const yesterday = new Date();
+yesterday.setDate(yesterday.getDate() - 1);
+const yesterdayString = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+
 const dashboardData = {
   won_revenue_by_month: [{ month: '2026-12', won_value_cents: 4500000 }],
   open_pipeline_expected_value_cents: 13795000,
@@ -71,10 +79,10 @@ const dashboardData = {
     activity({ id: 2, contact_id: 1, type: 'call', description: 'Call with Dana Reed', happened_at: '2026-12-13T09:00:00' }),
   ],
   upcoming_follow_ups: [
-    activity({ id: 3, deal_id: 1, description: 'Send revised proposal', follow_up_date: '2026-12-15', done: false }),
+    activity({ id: 3, deal_id: 1, description: 'Send revised proposal', follow_up_date: tomorrowString, done: false }),
   ],
   overdue_follow_ups: [
-    activity({ id: 4, contact_id: 2, type: 'email', description: 'Chase Sam Lee', follow_up_date: '2026-12-13', done: false }),
+    activity({ id: 4, contact_id: 2, type: 'email', description: 'Chase Sam Lee', follow_up_date: yesterdayString, done: false }),
   ],
 };
 
