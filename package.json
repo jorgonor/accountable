@@ -8,7 +8,7 @@
     "dev": "concurrently --prefix-colors blue,green \"npm:dev:backend\" \"npm:dev:frontend\"",
     "dev:backend": "uv run uvicorn backend.main:app --host 0.0.0.0 --port 5174",
     "dev:frontend": "npm run --workspace frontend dev",
-    "test": "concurrently --success all --prefix-colors blue,green \"npm:test:backend\" \"npm:test:frontend\"",
+    "test": "concurrently --success all --prefix-colors blue,green,red \"npm:test:backend\" \"npm:test:frontend\" \"npm:test:e2e\"",
     "test:backend": "uv run pytest backend/",
     "test:frontend": "npm run --workspace frontend test",
     "test:e2e": "npx playwright test --config e2e/playwright.config.ts",

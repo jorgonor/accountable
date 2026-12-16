@@ -1,6 +1,6 @@
 # Ticket T4 — Pipeline board
 
-**Status:** todo  
+**Status:** done  
 **Phase:** 5  
 **Depends on:** T1, T3  
 **Goal:** A Kanban-style pipeline board where deals are cards on per-stage columns; drag to change stage/reorder, add deals into columns, board and column totals update immediately, with a mouse/keyboard fallback to drag-and-drop.
