@@ -58,7 +58,7 @@ Raise these before implementation starts:
 #### Pipeline board
 - One column per stage: New, Qualified, Proposal, Negotiation, Won, Lost.
 - Deals as cards; drag a card to another column to change its stage, or within a column to change its place; a card dropped anywhere in a column stays there after refresh.
-- A new deal can be added straight into a column, starting at that stage.
+- A new deal can be added straight into a column, starting at that stage. The form's main-contact dropdown lists the contacts of the chosen organization (contacts are loaded from the API; new contacts are created on the contacts list).
 - Board total value and expected revenue shown; each column shows its own; figures update immediately when a card moves.
 - Changing stage updates the deal's probability to the stage default, adds a timeline entry ("Moved from X to Y"), and that entry appears in the deal timeline and dashboard recent activity.
 
@@ -135,7 +135,7 @@ All tables: `id` (primary key), `created_at`, `updated_at`, `deleted_at` (nullab
 - `value_cents` integer indicating the deal value in USD cents.
 - `probability` integer (0–100; manual override allowed)
 - `expected_close_date` date, `actual_close_date` date (nullable)
-- `position` integer (card order within its stage column)
+- `position` integer (1-based card order within its stage column; a dense 1..N sequence per stage — the backend reindexes the affected column(s) whenever a PATCH changes `stage` or `position`, so the board's order survives refresh)
 
 **activities**
 - `contact_id` FK → contacts (nullable), `deal_id` FK → deals (nullable); exactly one of the two is set (application-level constraint)
@@ -190,7 +190,7 @@ Endpoints (all JSON; list endpoints support `?search=`, `?sort=`, `?status=` whe
 | POST | `/api/recycle-bin/{type}/{id}/restore` | Restore |
 | DELETE | `/api/recycle-bin/{type}/{id}/purge` | Hard-delete |
 
-Error responses include a fix/next step, not just the problem. Deletion endpoints return what linked records will be affected so the frontend can confirm.
+Error responses include a fix/next step, not just the problem. Deletion endpoints return what linked records will be affected so the frontend can confirm. A PATCH on `/api/deals/{id}` that changes `stage` or `position` reindexes the affected stage column(s) in one transaction (positions stay a dense 1..N per stage; the moved deal lands at its 1-based slot and the source column's gap is closed), so the pipeline board's order survives refresh. A created deal without an explicit position joins the end of its stage column.
 
 ### 2.5 Frontend
 

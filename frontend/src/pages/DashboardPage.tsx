@@ -197,7 +197,7 @@ export function DashboardPage() {
       <section className="pipeline-section">
         <div className="section-head">
           <h2>Pipeline at a glance</h2>
-          <p className="subtitle">Drag a card to another column to change its stage.</p>
+          <p className="subtitle">Snapshot of open deals by stage, with per-column value and expected revenue.</p>
         </div>
         <PipelineVisual columns={pipeline.data?.columns ?? []} />
       </section>

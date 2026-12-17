@@ -1,8 +1,11 @@
 // Pipeline board: one Kanban column per stage, deals as cards you can drag
 // between/within columns. Drag-and-drop with a mouse/keyboard fallback
 // ("next stage" right-arrow button). Board and column totals update immediately
-// on every move. Card-order persistence after refresh is deferred (T4 risk
-// decision); deals.position is reindexed on every drop and sent to the backend.
+// on every move. Card order persists across refresh: every drop reindexes the
+// affected stage column(s) server-side (deals.position is a dense 1..N per
+// stage), so the board reloads in exactly the order the user left it. The drop
+// target's index is passed explicitly to finalizeDrop — never read back from
+// hover state, which would be one render stale at drop time.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DragEvent } from 'react';
@@ -47,6 +50,9 @@ export function PipelineBoard() {
   const toast = useToast();
   const pipeline = useResource(() => api.pipeline.list(), []);
   const organizations = useResource(() => api.organizations.list(), []);
+  // The Add-deal form's "Main contact" dropdown lists contacts, filtered by
+  // the chosen organization (DealForm does the filtering).
+  const contacts = useResource(() => api.contacts.list(), []);
 
   // Single source of truth for the board. Starts from the fetched data and is
   // updated optimistically on every move so totals reflect immediately.
@@ -89,17 +95,14 @@ export function PipelineBoard() {
   const [dragged, setDragged] = useState<{ dealId: number; sourceStage: DealStage } | null>(
     null,
   );
-  // Where the dragged card would be inserted: { stage, index } or null.
-  const [hoverTarget, setHoverTarget] = useState<{ stage: DealStage; index: number } | null>(
-    null,
-  );
+  // Which column is highlighted while dragging. Visual feedback only: the drop
+  // position is passed explicitly to finalizeDrop, never read back from state
+  // (state would be one render stale at drop time).
+  const [dragOverStage, setDragOverStage] = useState<DealStage | null>(null);
 
-  const setHover = useCallback(
-    (stage: DealStage | null, index: number | null) => {
-      setHoverTarget(stage === null || index === null ? null : { stage, index });
-    },
-    [],
-  );
+  const setDragOver = useCallback((stage: DealStage | null) => {
+    setDragOverStage(stage);
+  }, []);
 
   // Add-deal form state.
   const [addFormOpen, setAddFormOpen] = useState(false);
@@ -184,26 +187,22 @@ export function PipelineBoard() {
 
   const handleDragEnd = useCallback(() => {
     setDragged(null);
-    setHoverTarget(null);
+    setDragOverStage(null);
   }, []);
 
   const handleColumnDragOver = useCallback(
     (event: DragEvent, stage: DealStage) => {
       event.preventDefault();
       if (!dragged) return;
-      setHover(stage, columns[stage].length);
+      setDragOver(stage);
     },
-    [dragged, columns, setHover],
+    [dragged, setDragOver],
   );
 
   const finalizeDrop = useCallback(
-    async (targetStage: DealStage) => {
+    async (targetStage: DealStage, targetIndex: number) => {
       if (!dragged) return;
       const { dealId, sourceStage } = dragged;
-      const targetCol = columns[targetStage];
-      const hoverIndex =
-        hoverTarget?.stage === targetStage ? hoverTarget.index : null;
-      const targetIndex = hoverIndex == null ? targetCol.length : hoverIndex;
 
       let nextProbability: number | undefined;
       if (targetStage !== sourceStage) {
@@ -227,36 +226,38 @@ export function PipelineBoard() {
 
       await moveDeal(dealId, sourceStage, targetStage, targetIndex, nextProbability);
     },
-    [dragged, columns, hoverTarget, moveDeal, toast],
+    [dragged, columns, moveDeal, toast],
   );
 
   const handleColumnDrop = useCallback(
     async (stage: DealStage) => {
       if (!dragged) return;
-      await finalizeDrop(stage);
+      // Dropping on the column background appends to the end of the column.
+      await finalizeDrop(stage, columns[stage].length);
       setDragged(null);
-      setHoverTarget(null);
+      setDragOverStage(null);
     },
-    [dragged, finalizeDrop],
+    [dragged, columns, finalizeDrop],
   );
 
   const handleCardDragOver = useCallback(
-    (stage: DealStage, index: number) => {
+    (stage: DealStage, _index: number) => {
       if (!dragged) return;
-      setHover(stage, index);
+      setDragOver(stage);
     },
-    [dragged, setHover],
+    [dragged, setDragOver],
   );
 
   const handleCardDrop = useCallback(
     async (stage: DealStage, index: number) => {
       if (!dragged) return;
-      setHover(stage, index);
-      await finalizeDrop(stage);
+      // Use the drop target's index exactly as passed; reading it back from
+      // state here would use the previous render's value.
+      await finalizeDrop(stage, index);
       setDragged(null);
-      setHoverTarget(null);
+      setDragOverStage(null);
     },
-    [dragged, finalizeDrop, setHover],
+    [dragged, finalizeDrop],
   );
 
   const handleNextStage = useCallback(
@@ -347,7 +348,7 @@ export function PipelineBoard() {
             totalExpected={columnTotals[stage].expected}
             count={columnTotals[stage].count}
             dragged={dragged?.dealId ?? null}
-            isDraggingOver={hoverTarget?.stage === stage}
+            isDraggingOver={dragOverStage === stage}
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
             onColumnDragOver={(event) => handleColumnDragOver(event, stage)}
@@ -364,7 +365,7 @@ export function PipelineBoard() {
         open={addFormOpen}
         deal={null}
         organizations={organizations.data ?? []}
-        contacts={[]}
+        contacts={contacts.data ?? []}
         defaultStage={addingStage}
         defaultOrganizationId={organizations.data?.[0]?.id ?? null}
         onClose={() => {

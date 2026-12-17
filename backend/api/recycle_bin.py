@@ -24,6 +24,7 @@ from sqlalchemy import select, update, delete
 
 from backend.database import engine
 from backend import models
+from backend.api.deals import reindex_stage_positions
 
 router = APIRouter(prefix="/recycle-bin", tags=["recycle-bin"])
 
@@ -119,6 +120,10 @@ def restore_record(type_: str, record_id: int):
         if row is None:
             raise _not_found(type_)
 
+        # Restored deals rejoin their stage column at the end (positions are a
+        # dense 1..N sequence per stage); collect them per stage to reindex.
+        restored_deal_stages: dict[str, list[int]] = {}
+
         if table is models.organizations:
             # Restore linked contacts, then their activities, then deals and
             # their activities, in dependency order.
@@ -165,6 +170,8 @@ def restore_record(type_: str, record_id: int):
                     )
                     .values(deleted_at=None, updated_at=now)
                 )
+                for d in deals:
+                    restored_deal_stages.setdefault(d["stage"], []).append(d["id"])
 
         elif table is models.contacts:
             org_id = row["organization_id"]
@@ -191,10 +198,16 @@ def restore_record(type_: str, record_id: int):
                 )
                 .values(deleted_at=None, updated_at=now)
             )
+            restored_deal_stages.setdefault(row["stage"], []).append(record_id)
 
         conn.execute(
             update(table).where(table.c.id == record_id).values(deleted_at=None, updated_at=now)
         )
+
+        # Restored deals rejoin the board at the end of their stage column, so
+        # the column stays a dense 1..N sequence and the order survives refresh.
+        for stage, restored_ids in restored_deal_stages.items():
+            reindex_stage_positions(conn, stage, now, append_ids=tuple(sorted(restored_ids)))
 
     return {"restored": type_, "id": record_id}
 

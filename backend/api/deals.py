@@ -4,6 +4,11 @@ GET/POST list, GET/PATCH/DELETE one. On a stage change the probability
 provided by the frontend is stored as provided, and a ``Moved from X to Y``
 activity note is written and attached to the deal. All deletes are soft.
 Error responses include a fix/next step.
+
+Card order is persisted per stage: ``deals.position`` is a dense 1..N
+sequence within each stage column. A PATCH that changes ``stage`` or
+``position`` reindexes the affected stage column(s) in one transaction, so
+the board's drop order survives a refresh.
 """
 
 from datetime import date, datetime
@@ -11,7 +16,7 @@ import tomllib
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from backend.database import engine
 from backend import models
@@ -61,6 +66,47 @@ def _not_found(item_type: str = "Deal") -> HTTPException:
             "fix": "Check the ID and try again, or view the recycle bin to restore it.",
         },
     )
+
+
+def reindex_stage_positions(
+    conn,
+    stage: str,
+    now: datetime,
+    moved_id: int | None = None,
+    moved_position: int | None = None,
+    append_ids: tuple[int, ...] = (),
+) -> None:
+    """Rewrite one stage column's positions to a dense 1..N sequence.
+
+    Active deals keep their current relative order (position asc, created_at
+    asc, id asc). ``moved_id``, when active in this stage, is placed at the
+    1-based ``moved_position`` slot (clamped to the column; appended to the
+    end when no position is given). ``append_ids`` are moved to the end of
+    the column, in the order given. Used to persist the board's drop order
+    and to place restored deals back onto the board.
+    """
+    ids = list(
+        conn.execute(
+            select(TABLE.c.id)
+            .where(TABLE.c.stage == stage, TABLE.c.deleted_at.is_(None))
+            .order_by(TABLE.c.position.asc(), TABLE.c.created_at.asc(), TABLE.c.id.asc())
+        ).scalars()
+    )
+    appended = [deal_id for deal_id in append_ids if deal_id in ids]
+    if appended:
+        ids = [deal_id for deal_id in ids if deal_id not in appended]
+        ids.extend(appended)
+    if moved_id is not None and moved_id in ids:
+        ids.remove(moved_id)
+        if moved_position is None:
+            slot = len(ids)
+        else:
+            slot = min(max(int(moved_position), 1), len(ids) + 1) - 1
+        ids.insert(slot, moved_id)
+    for position, deal_id in enumerate(ids, start=1):
+        conn.execute(
+            update(TABLE).where(TABLE.c.id == deal_id).values(position=position, updated_at=now)
+        )
 
 
 @router.get("")
@@ -123,6 +169,15 @@ def create_deal(payload: dict):
                 "fix": "Provide the probability as an integer between 0 and 100.",
             },
         )
+    position = payload.get("position")
+    if position is not None and (not isinstance(position, int) or isinstance(position, bool)):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": "position must be an integer (card order within its stage)",
+                "fix": "Provide the position as an integer, or omit it to append the deal to the end of its column.",
+            },
+        )
     now = datetime.now()
     values = {
         "organization_id": organization_id,
@@ -133,11 +188,21 @@ def create_deal(payload: dict):
         "probability": probability,
         "expected_close_date": _parse_date(payload.get("expected_close_date")),
         "actual_close_date": _parse_date(payload.get("actual_close_date")),
-        "position": payload.get("position", 0),
+        "position": position,
         "created_at": now,
         "updated_at": now,
     }
     with engine.begin() as conn:
+        if values["position"] is None:
+            # New deals join the end of their stage column: positions are a
+            # dense 1..N sequence per stage.
+            highest = conn.execute(
+                select(func.coalesce(func.max(TABLE.c.position), 0)).where(
+                    TABLE.c.stage == stage,
+                    TABLE.c.deleted_at.is_(None),
+                )
+            ).scalar_one()
+            values["position"] = highest + 1
         result = conn.execute(TABLE.insert().values(**values))
         deal_id = result.inserted_primary_key[0]
         row = conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()
@@ -199,19 +264,43 @@ def update_deal(deal_id: int, payload: dict):
                 "fix": f"Use one of: {', '.join(_STAGES)}.",
             },
         )
+    if "position" in fields:
+        p = fields["position"]
+        if not isinstance(p, int) or isinstance(p, bool):
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "error": "position must be an integer (card order within its stage)",
+                    "fix": "Provide the position as an integer, or omit it to keep the current order.",
+                },
+            )
 
     now = datetime.now()
     with engine.begin() as conn:
-        deal = conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()
+        deal = conn.execute(
+            select(TABLE).where(TABLE.c.id == deal_id, TABLE.c.deleted_at.is_(None))
+        ).mappings().first()
         if deal is None:
             raise _not_found("Deal")
 
         previous_stage = deal["stage"]
         stage_changed = "stage" in fields and fields["stage"] != previous_stage
 
+        fields["updated_at"] = now
+        result = conn.execute(
+            update(TABLE)
+            .where(TABLE.c.id == deal_id, TABLE.c.deleted_at.is_(None))
+            .values(**fields)
+        )
+        if result.rowcount == 0:
+            raise _not_found("Deal")
+
         # Stage change: the probability defaults to the new stage's default
         # (a manually provided value is stored and kept until the next stage
         # change). Write a "Moved from X to Y" activity note attached to the deal.
+        # The note is written only after we know the deal UPDATE matched a live
+        # (non-soft-deleted) row, so a PATCH on an already-deleted deal cannot
+        # spuriously create an activity.
         if stage_changed:
             new_stage = fields["stage"]
             if "probability" not in fields:
@@ -231,13 +320,23 @@ def update_deal(deal_id: int, payload: dict):
                     updated_at=now,
                 )
             )
-
-        fields["updated_at"] = now
-        conn.execute(
-            update(TABLE)
-            .where(TABLE.c.id == deal_id, TABLE.c.deleted_at.is_(None))
-            .values(**fields)
-        )
+        # Persist the board order: reindex the affected stage column(s) so the
+        # dropped card — and every card it shifted — keeps its place after a
+        # refresh. Positions stay a dense 1..N sequence per stage, which also
+        # removes the position collisions that made GET /api/pipeline fall
+        # back to created_at order.
+        if "position" in fields or stage_changed:
+            target_stage = fields.get("stage", previous_stage)
+            reindex_stage_positions(
+                conn,
+                target_stage,
+                now,
+                moved_id=deal_id,
+                moved_position=fields.get("position"),
+            )
+            if stage_changed:
+                # Close the gap the moved deal left in its source column.
+                reindex_stage_positions(conn, previous_stage, now)
         row = conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()
     return dict(row)
 

@@ -1,15 +1,17 @@
 // Pipeline drag-and-drop unit tests (T4).
 //
 // Covers: drag between columns (stage + probability prompt), drag within a
-// column (position reindex), card dropped anywhere stays after reindex,
-// board/column totals updating immediately, add-deal-in-column starting at
-// that stage, the “next stage” right-arrow button, and late deals standing out.
+// column (position reindex), card dropped anywhere stays after reindex, the
+// drop index being honoured exactly (no stale hover state), the Add-deal
+// form's main-contact list following the chosen organization, board/column
+// totals updating immediately, add-deal-in-column starting at that stage, the
+// “next stage” right-arrow button, and late deals standing out.
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { PipelineBoard } from '../../src/components/pipeline/PipelineBoard';
 import { cleanupMocks, mockFetch } from '../helpers';
-import type { Deal } from '../../src/types';
+import type { Contact, Deal } from '../../src/types';
 
 function deal(overrides: Partial<Deal>): Deal {
   return {
@@ -53,6 +55,26 @@ const org = {
   updated_at: '2026-01-01T00:00:00',
   deleted_at: null,
 };
+
+function contact(overrides: Partial<Contact>): Contact {
+  return {
+    id: 0,
+    organization_id: 1,
+    name: 'Contact',
+    email: null,
+    phone: null,
+    job_title: null,
+    status: 'lead',
+    created_at: '2026-01-01T00:00:00',
+    updated_at: '2026-01-01T00:00:00',
+    deleted_at: null,
+    ...overrides,
+  };
+}
+
+function optionValues(select: HTMLSelectElement): string[] {
+  return Array.from(select.options).map((option) => option.value);
+}
 
 function bodyHasDeals(body: unknown): boolean {
   const cols = (body as { columns?: Array<{ deals?: unknown[] }> } | null)?.columns;
@@ -189,6 +211,63 @@ describe('pipeline board', () => {
 
     const body = patchBodyFor(fetchMock, 3);
     expect(body.position).toBe(1);
+  });
+
+  test('a drop on a card uses the drop index, not stale hover state', async () => {
+    const a = deal({ id: 1, name: 'A', stage: 'new', position: 1 });
+    const b = deal({ id: 2, name: 'B', stage: 'new', position: 2 });
+    const c = deal({ id: 3, name: 'C', stage: 'new', position: 3 });
+    const fetchMock = await renderBoard(columns({ new: [a, b, c] }), {
+      'PATCH /deals/3': { ...c, position: 1 },
+    });
+
+    // Drag C and drop it straight onto A, with no intervening dragOver: the
+    // drop must honour the index it was given (previously the board read the
+    // previous render's hover state and appended C to the end instead).
+    fireEvent.dragStart(card(3));
+    fireEvent.drop(card(1));
+
+    await waitFor(() => expect(cardNamesInColumn('new')).toEqual(['C', 'A', 'B']));
+    expect(patchBodyFor(fetchMock, 3).position).toBe(1);
+  });
+
+  test('dropping on a column background appends the card to the end', async () => {
+    const a = deal({ id: 1, name: 'A', stage: 'new', probability: 10 });
+    const x = deal({ id: 9, name: 'X', stage: 'qualified', probability: 25 });
+    vi.spyOn(window, 'prompt').mockReturnValue('25');
+    const fetchMock = await renderBoard(columns({ new: [a], qualified: [x] }), {
+      'PATCH /deals/1': { ...a, stage: 'qualified', position: 2 },
+    });
+
+    fireEvent.dragStart(card(1));
+    fireEvent.drop(screen.getByTestId('pipeline-column-deals-qualified'));
+
+    await waitFor(() => expect(cardNamesInColumn('qualified')).toEqual(['X', 'A']));
+    expect(patchBodyFor(fetchMock, 1).position).toBe(2);
+  });
+
+  test('the add-deal form lists main contacts for the chosen organization', async () => {
+    const a = deal({ id: 1, name: 'A', stage: 'new' });
+    const org2 = { ...org, id: 2, name: 'Globex' };
+    const contactAtAcme = contact({ id: 11, organization_id: 1, name: 'Ada at Acme' });
+    const contactAtGlobex = contact({ id: 12, organization_id: 2, name: 'Bo at Globex' });
+    await renderBoard(columns({ new: [a] }), {
+      'GET /contacts': [contactAtAcme, contactAtGlobex],
+      'GET /organizations': [org, org2],
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Add a new deal to new/i }));
+
+    const contactSelect = screen.getByLabelText('Main contact') as HTMLSelectElement;
+    // The form starts at the first organization: its contact is listed and
+    // the other organization's contact is not.
+    expect(optionValues(contactSelect)).toContain('11');
+    expect(optionValues(contactSelect)).not.toContain('12');
+
+    // Choosing another organization swaps the main-contact list.
+    fireEvent.change(screen.getByLabelText('Organization'), { target: { value: '2' } });
+    expect(optionValues(contactSelect)).toContain('12');
+    expect(optionValues(contactSelect)).not.toContain('11');
   });
 
   test('board and column totals update immediately on move', async () => {
