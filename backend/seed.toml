@@ -1,0 +1,10 @@
+# Accountable seed configuration.
+#
+# External configuration loaded only by ``backend/seed.py``. Fixed sample-data
+# counts for the MVP; edit here to change the scale of the reset data.
+
+[sample_data]
+organizations = 2
+contacts = 4
+deals = 7
+activities = 11

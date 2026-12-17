@@ -1,0 +1,125 @@
+"""SQLAlchemy Core table definitions for Accountable.
+
+All tables carry ``id``, ``created_at``, ``updated_at`` and a nullable
+``deleted_at`` for soft-deletion. Normal queries filter ``deleted_at IS NULL``.
+
+Foreign keys use ``ON DELETE NO ACTION`` / ``ON UPDATE NO ACTION`` and are
+enforced by SQLite when ``PRAGMA foreign_keys=ON``. There is no
+``ON DELETE CASCADE`` anywhere: soft-delete cascade is done in application
+code (see the API routers).
+"""
+
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Text,
+    func,
+)
+
+metadata = MetaData()
+
+organizations = Table(
+    "organizations",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("name", String, nullable=False),
+    Column("website", String, nullable=True),
+    Column("industry", String, nullable=True),
+    Column("notes", Text, nullable=True),
+    Column("created_at", DateTime, nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime, nullable=False, server_default=func.now()),
+    Column("deleted_at", DateTime, nullable=True),
+)
+
+contacts = Table(
+    "contacts",
+    metadata,
+    Column(
+        "organization_id",
+        Integer,
+        ForeignKey("organizations.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=False,
+    ),
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("name", String, nullable=False),
+    Column("email", String, nullable=True),
+    Column("phone", String, nullable=True),
+    Column("job_title", String, nullable=True),
+    Column("status", String, nullable=False),
+    Column("created_at", DateTime, nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime, nullable=False, server_default=func.now()),
+    Column("deleted_at", DateTime, nullable=True),
+)
+
+deals = Table(
+    "deals",
+    metadata,
+    Column(
+        "organization_id",
+        Integer,
+        ForeignKey("organizations.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=False,
+    ),
+    Column(
+        "contact_id",
+        Integer,
+        ForeignKey("contacts.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("name", String, nullable=False),
+    Column("stage", String, nullable=False),
+    Column("value_cents", Integer, nullable=False),
+    Column("probability", Integer, nullable=False),
+    Column("expected_close_date", Date, nullable=True),
+    Column("actual_close_date", Date, nullable=True),
+    Column("position", Integer, nullable=False, server_default="0"),
+    Column("created_at", DateTime, nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime, nullable=False, server_default=func.now()),
+    Column("deleted_at", DateTime, nullable=True),
+)
+
+activities = Table(
+    "activities",
+    metadata,
+    Column(
+        "contact_id",
+        Integer,
+        ForeignKey("contacts.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
+    Column(
+        "deal_id",
+        Integer,
+        ForeignKey("deals.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("type", String, nullable=False),
+    Column("description", Text, nullable=False),
+    Column("happened_at", DateTime, nullable=False, server_default=func.now()),
+    Column("follow_up_date", Date, nullable=True),
+    Column("done", Boolean, nullable=False, server_default="0"),
+    Column("created_at", DateTime, nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime, nullable=False, server_default=func.now()),
+    Column("deleted_at", DateTime, nullable=True),
+)
+
+ALL_TABLES = [organizations, contacts, deals, activities]
+
+# Child-first order, safe for hard deletes (respects ON DELETE NO ACTION).
+DELETE_ORDER = [activities, deals, contacts, organizations]
+
+TABLES_BY_NAME = {
+    "organizations": organizations,
+    "contacts": contacts,
+    "deals": deals,
+    "activities": activities,
+}

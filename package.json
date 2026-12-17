@@ -1,0 +1,24 @@
+{
+  "name": "accountable",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Accountable: a sales CRM for one person, running locally.",
+  "workspaces": ["frontend"],
+  "scripts": {
+    "dev": "concurrently --prefix-colors blue,green \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:backend": "uv run uvicorn backend.main:app --host 0.0.0.0 --port 5174",
+    "dev:frontend": "npm run --workspace frontend dev",
+    "test": "concurrently --success all --prefix-colors blue,green,red \"npm:test:backend\" \"npm:test:frontend\" \"npm:test:e2e\"",
+    "test:backend": "uv run pytest backend/",
+    "test:frontend": "npm run --workspace frontend test",
+    "test:e2e": "npx playwright test --config e2e/playwright.config.ts",
+    "seed": "uv run python -m backend.seed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
