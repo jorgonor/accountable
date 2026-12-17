@@ -1,12 +1,18 @@
 # Spec: Accountable MVP (local sales CRM)
 
-Source of truth for what the MVP must do and how it is built. Derived from `docs/intent.md` (interview decisions finalized), `docs/BRAND.md`, and `docs/TECH_STACK.md`.
+The whole product, as it stands today: the problem Accountable solves, what it must do, and how it is built. Read this first, before any change.
+
+## Problem
+
+A small business keeps track of its customers and sales in spreadsheets, inboxes and people's heads. Nobody can see at a glance which companies we deal with, who our contacts are, what's in the sales pipeline, what happened last with a customer or what needs doing next.
+
+Accountable is a business management system: a sales CRM that will grow into a full Business OS, including ERP. This first version, the MVP, is a complete sales CRM for one person, running on their own computer. Think of it as a private Salesforce that does the everyday CRM essentials really well. It should feel sharp, modern and professional, and be a pleasure to use.
 
 ## Concerns
 
 Raise these before implementation starts:
 
-- **Exact sample-data counts are unconfirmed.** `docs/intent.md` holds placeholders of ~6 organizations, ~12 contacts, ~14 deals, ~20 activities. The seed script and any assertions in tests should treat them as configurable, not hard-coded.
+- **Exact sample-data counts are not fixed here.** The seed script and any assertions in tests should treat them as configurable, not hard-coded.
 - **Offline fonts.** "No internet" means local-only, but the brand loads Instrument Sans / Instrument Serif / JetBrains Mono from Google Fonts. The app must degrade gracefully offline (system font stack fallback, or preloaded/cached fonts) so it never looks broken without a connection.
 - **Soft-delete cascade is app-level logic, not DB logic.** The backend uses SQLAlchemy Core + SQLite. SQLite does not enforce foreign keys by default, and `ON DELETE CASCADE` would hard-delete linked rows — which violates the soft-delete rule. No actual DB deletes must be executed, use always soft-deletion. Soft-deleting an organization must explicitly soft-delete its contacts, deals, and their activities in application code.
 - **Pipeline card order must be persisted.** A card dropped anywhere in a column — including back into its own column — must stay put after a refresh. Deals need a per-stage `position` (ordering) column, and drag-and-drop must reindex on every drop.
@@ -257,7 +263,7 @@ Load with `<link rel="preconnect">` to Google Fonts and `<link rel="preload as="
 
 - Frontend unit tests: Vitest, including components, charts, and DnD behavior.
 - Backend unit tests: pytest against the test database (soft-delete cascade, probability defaults, pipeline ordering).
-- E2E: Playwright Test in Chrome covering every success criterion in `docs/intent.md` — start with `npm run dev`, land on dashboard, full CRUD on all four record types, contact status filter, pipeline drag between/within columns, dashboard figures updating, follow-ups upcoming/overdue, recycle bin restore, seed reset, no console errors.
+- E2E: Playwright Test in Chrome covering every requirement in this spec — start with `npm run dev`, land on dashboard, full CRUD on all four record types, contact status filter, pipeline drag between/within columns, dashboard figures updating, follow-ups upcoming/overdue, recycle bin restore, seed reset, no console errors.
 - `npm test` runs all three suites and fails if any fail. Tests use their own database.
 
 ### 2.9 Future (not MVP)
@@ -266,4 +272,4 @@ Sign-in, multiple users, audit trail, dark mode, phone layout, AI, integrations,
 
 ---
 
-Acceptance: both walk through every section and action in a real Chrome browser, end to end, with no console errors, before the MVP is called done (per `docs/intent.md` success criterion 8).
+Acceptance: both walk through every section and action in a real Chrome browser, end to end, with no console errors, before the MVP is called done.

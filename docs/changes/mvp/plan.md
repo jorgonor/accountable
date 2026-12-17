@@ -1,6 +1,6 @@
 # Plan: Accountable MVP
 
-Based on `docs/intent.md`, `docs/spec.md`, `docs/TECH_STACK.md` and `docs/BRAND.md`.
+Based on `docs/changes/mvp/intent.md`, `docs/spec.md`, `docs/TECH_STACK.md` and `docs/BRAND.md`.
 No code is written by this document; it only plans what to change, in what order, what could go wrong, and how we prove it works.
 
 ---
@@ -82,7 +82,7 @@ Complete component, chart and DnD test coverage; run as part of `npm test`.
 Complete API and data-layer coverage; run as part of `npm test` against the test database.
 
 ### Phase 10 — End-to-end tests (Playwright, Chrome)
-Every success criterion in `docs/intent.md`: start with `npm run dev`, land on dashboard with sample data on every screen; full CRUD on all four record types (search, sort, edit, delete with confirmation, survives refresh and restart); contact status filter; linked records on detail pages; pipeline drag between and within columns with probability change shown in the deals list; dashboard figures updating; follow-ups upcoming/overdue; recycle bin restore; `npm run seed` reset; no console errors in Chrome.
+Every success criterion in `docs/changes/mvp/intent.md`: start with `npm run dev`, land on dashboard with sample data on every screen; full CRUD on all four record types (search, sort, edit, delete with confirmation, survives refresh and restart); contact status filter; linked records on detail pages; pipeline drag between and within columns with probability change shown in the deals list; dashboard figures updating; follow-ups upcoming/overdue; recycle bin restore; `npm run seed` reset; no console errors in Chrome.
 
 ### Phase 11 — Polish and sign-off
 Brand review (fonts, colors, surfaces, tone, no exclamation marks, money always with currency), accessibility checklist from `docs/spec.md` section 2.7, empty states on every screen, `prefers-reduced-motion` honored. Two-person sign-off walkthrough is deferred: you will test manually end to end at the end.
@@ -110,7 +110,7 @@ Brand review (fonts, colors, surfaces, tone, no exclamation marks, money always 
 
 ## 4. Proof
 
-Proof is tests plus the final two-person browser walkthrough (intent success criterion 8). Tests are necessary but not enough on their own.
+Proof is tests plus the final two-person browser walkthrough. Tests are necessary but not enough on their own.
 
 ### Unit tests — frontend (Vitest, `frontend/tests/`)
 - Shared table: search filtering, sortable headings, add/edit/delete row actions, delete confirmation dialog text states linked-record impact.
@@ -128,7 +128,7 @@ Proof is tests plus the final two-person browser walkthrough (intent success cri
 - Sample data: seed inserts fixed counts (2 orgs, 4 contacts, 7 deals, 11 activities); running `npm run seed` resets to sample data.
 
 ### End-to-end tests — Playwright in Chrome (`e2e/tests/`)
-Each suite starts the app itself (backend + frontend) against the test database; nothing else needs to be running. Covers every success criterion in `docs/intent.md`:
+Each suite starts the app itself (backend + frontend) against the test database; nothing else needs to be running. Covers every success criterion in `docs/changes/mvp/intent.md`:
 1. Start with `npm run dev`, land on dashboard, sample data on every screen.
 2. Organizations, contacts and deals: add, search, sort, edit, delete; delete asks first; changes survive refresh and restart; `npm run seed` brings back sample data.
 3. Contacts filtered by status (lead / qualified / customer); each record page shows linked records (organization ↔ contacts ↔ deals).

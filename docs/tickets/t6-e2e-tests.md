@@ -3,7 +3,7 @@
 **Status:** done  
 **Phase:** 10  
 **Depends on:** T1–T5  
-**Goal:** Playwright e2e in installed Google Chrome covering every success criterion in `docs/intent.md`. Tests start the app themselves; nothing else needs to be running. Chrome is a documented prerequisite.
+**Goal:** Playwright e2e in installed Google Chrome covering every success criterion in `docs/changes/mvp/intent.md`. Tests start the app themselves; nothing else needs to be running. Chrome is a documented prerequisite.
 
 ## Files to create / modify
 
