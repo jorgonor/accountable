@@ -103,8 +103,8 @@ Raise these before implementation starts:
 | Currency | US dollars only; always shown with currency; `Intl.NumberFormat` for numbers/currency. |
 | Dates | `Intl.DateTimeFormat`; no hardcoded date formats. |
 | Accessibility | Icon buttons need `aria-label`; form controls need labels; `<button>` for actions, `<a>` for navigation; focus-visible rings; `aria-live="polite"` for async updates; semantic HTML; hierarchical headings; skip link; empty states handled. See section 2.7. |
-| Brand | Fonts: Instrument Sans (headings/body), Instrument Serif (accent), JetBrains Mono (code/numbers/identifiers), loaded from Google Fonts with fallback when offline. Colors per brand (section 2.6). Light mode only for MVP. Plain business English tone, no jargon, no exclamation marks. |
-| Out of scope | Sign-in / multiple users / dark mode / phone layout / AI / email/calendar/phone integrations / other currencies / reports beyond dashboard / tags / custom fields / changing pipeline stages / import / export. |
+| Brand | Fonts: Instrument Sans (headings/body), Instrument Serif (accent), JetBrains Mono (code/numbers/identifiers), loaded from Google Fonts with fallback when offline. Colors per brand (section 2.6). Light mode is the default; a toggle remembers the user's choice (light or dark). Plain business English tone, no jargon, no exclamation marks. |
+| Out of scope | Sign-in / multiple users / phone layout / AI / email/calendar/phone integrations / other currencies / reports beyond dashboard / tags / custom fields / changing pipeline stages / import / export. |
 
 ---
 
@@ -227,7 +227,7 @@ Error responses include a fix/next step, not just the problem. Deletion endpoint
 
 Load with `<link rel="preconnect">` to Google Fonts and `<link rel="preload as="font">` with `font-display: swap` for critical fonts.
 
-**Colors (light mode only for MVP):**
+**Colors (light mode, the default):**
 - Page background: `#F0F4F5`; panels/cards: white; ink: Midnight `#073B4C`
 - Primary: Sea Green `#06D6A0` (Midnight text on it)
 - Secondary: Marigold `#FFC145` (Midnight text on it)
@@ -235,6 +235,11 @@ Load with `<link rel="preconnect">` to Google Fonts and `<link rel="preload as="
 - Information: Cerulean `#118AB2` (white text)
 - Highlight/alert: Raspberry `#EF476F` (white text)
 - Use Sea Green / Marigold / Coral for three side-by-side items; Cerulean fourth, Raspberry fifth.
+
+**Colors (dark mode, user-selectable via the header toggle, remembered in localStorage):**
+- Page background: `#04232E`; panels/cards: `#0A1620`; ink: Sea Mist `#CDD8DB`
+- Brand primaries keep their hue; dark text variants are lightened so they read on dark surfaces (Sea Green, Marigold, Coral, Cerulean, Raspberry).
+- Muted `#8FA3AB`; lines `#2A414C`; charts, dialogs and messages follow the mode through CSS tokens.
 
 **Avoid:** borders on one edge of panels, single-line top page borders, over-used gradients.
 
@@ -268,7 +273,7 @@ Load with `<link rel="preconnect">` to Google Fonts and `<link rel="preload as="
 
 ### 2.9 Future (not MVP)
 
-Sign-in, multiple users, audit trail, dark mode, phone layout, AI, integrations, other currencies, advanced reports, tags/custom fields, editable pipeline stages, import/export, multi-user deployment (later: Supabase + Render).
+Sign-in, multiple users, audit trail, phone layout, AI, integrations, other currencies, advanced reports, tags/custom fields, editable pipeline stages, import/export, multi-user deployment (later: Supabase + Render).
 
 ---
 
