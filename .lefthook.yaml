@@ -1,0 +1,22 @@
+# Lefthook pre-commit hook.
+#
+# Runs on every `git commit`:
+#   1. formats the staged files (prettier)
+#   2. lints (eslint + ruff check)
+#   3. type-checks (tsc + ty)
+#   4. scans for secrets (gitleaks)
+#
+# Tests are intentionally skipped so the hook stays quick. If any step fails,
+# the commit is aborted.
+pre-commit:
+    commands:
+        format:
+            run: |
+                files=$(git diff --cached --name-only -- '*.ts' '*.tsx' '*.json' '*.md' '*.html' '*.css' 'package.json' 'frontend/package.json' 'eslint.config.mjs' '.lefthook.yaml')
+                if [ -n "$files" ]; then npx prettier --write $files; fi
+        lint:
+            run: npx eslint frontend/ && uv run ruff check backend/
+        types:
+            run: npx tsc --noEmit -p frontend/tsconfig.json && uv run ty check backend/
+        secrets:
+            run: gitleaks detect --no-banner

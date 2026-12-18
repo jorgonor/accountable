@@ -27,13 +27,15 @@
     { "action": "shell", "resource": "rm *", "effect": "ask" },
     { "action": "shell", "resource": "del *", "effect": "ask" },
     { "action": "shell", "resource": "git push *", "effect": "deny" },
+    { "action": "shell", "resource": "git commit *", "effect": "deny" },
     { "action": "shell", "resource": "git diff *", "effect": "allow" },
     { "action": "shell", "resource": "git log *", "effect": "allow" },
     { "action": "shell", "resource": "git *", "effect": "ask" },
     { "action": "shell", "resource": "uv *", "effect": "allow" },
     { "action": "shell", "resource": "npm *", "effect": "allow" },
     { "action": "shell", "resource": "*", "effect": "allow" },
-    { "action": "read", "resource": "*.env", "effect": "deny" }
+    { "action": "read", "resource": "*.env", "effect": "deny" },
+    { "action": "edit", "resource": ".env", "effect": "deny" }
   ],
   "mcp": {
     "servers": {
