@@ -207,7 +207,7 @@ export function PipelineBoard() {
                 );
             }
         },
-        [columns, reindexAll, reindexColumn, toast],
+        [columns, reindexAll, toast],
     );
 
     const handleDragStart = useCallback(
@@ -365,7 +365,7 @@ export function PipelineBoard() {
             toast.notify('success', `Added deal "${saved.name}".`);
             pipeline.reload();
         },
-        [pipeline.reload, reindexAll],
+        [pipeline, toast, reindexAll],
     );
 
     if (pipeline.error) {

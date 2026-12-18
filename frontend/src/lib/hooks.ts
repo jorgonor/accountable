@@ -44,6 +44,7 @@ export function useResource<T>(
             cancelled = true;
         };
         // deps is provided by the caller and must be a stable-length array.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [...deps, nonce]);
 
     const reload = useCallback(() => setNonce((n) => n + 1), []);

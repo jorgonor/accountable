@@ -542,13 +542,13 @@ export function DashboardPage() {
         for (const org of resourceData<Organization>(organizations))
             map.set(org.id, org.name);
         return map;
-    }, [organizations.data]);
+    }, [organizations]);
     const contactNameById = useMemo(() => {
         const map = new Map<number, string>();
         for (const contact of resourceData<Contact>(contacts))
             map.set(contact.id, contact.name);
         return map;
-    }, [contacts.data]);
+    }, [contacts]);
     const dealById = useMemo(() => {
         const map = new Map<number, Deal>();
         for (const deal of allDeals) map.set(deal.id, deal);

@@ -274,9 +274,12 @@ export function RecycleBinPage() {
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [savingId, setSavingId] = useState<string | null>(null); // "${action}/${type}/${id}"
 
-    const organizations = bin.data?.organizations ?? [];
-    const contacts = bin.data?.contacts ?? [];
-    const deals = bin.data?.deals ?? [];
+    const organizations = useMemo(
+        () => bin.data?.organizations ?? [],
+        [bin.data],
+    );
+    const contacts = useMemo(() => bin.data?.contacts ?? [], [bin.data]);
+    const deals = useMemo(() => bin.data?.deals ?? [], [bin.data]);
 
     const allRecords = useMemo(() => {
         const result: Array<{
