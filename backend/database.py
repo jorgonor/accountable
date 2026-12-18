@@ -46,7 +46,9 @@ def ensure_parent_dir(path: str) -> None:
         os.makedirs(parent, exist_ok=True)
 
 
-engine: Engine = create_engine(database_url(), connect_args={"check_same_thread": False})
+engine: Engine = create_engine(
+    database_url(), connect_args={"check_same_thread": False}
+)
 
 
 # SQLite enforces foreign keys only when PRAGMA foreign_keys=ON, and that pragma

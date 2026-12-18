@@ -54,7 +54,7 @@ def _not_found(type_: str) -> HTTPException:
         status_code=404,
         detail={
             "error": f"No soft-deleted {type_} record found",
-            "fix": "Check the type and ID, or confirm the record is in the recycle bin.",
+            "fix": "Check the type and ID, or confirm the record is in the bin.",
         },
     )
 
@@ -69,9 +69,13 @@ def _require_active_org(conn, org_id: int) -> None:
     A contact or deal can only be restored when its organization is active;
     restoring it into a soft-deleted organization would leave it orphaned.
     """
-    org = conn.execute(
-        select(models.organizations).where(models.organizations.c.id == org_id)
-    ).mappings().first()
+    org = (
+        conn.execute(
+            select(models.organizations).where(models.organizations.c.id == org_id)
+        )
+        .mappings()
+        .first()
+    )
     if org is None or org["deleted_at"] is not None:
         raise _conflict(
             "Cannot restore this record: its organization is not active.",
@@ -86,9 +90,15 @@ def get_recycle_bin():
         # Activities do not appear in the recycle bin: they are restored with
         # their contact or deal, never individually.
         for table in (models.organizations, models.contacts, models.deals):
-            rows = conn.execute(
-                select(table).where(table.c.deleted_at.is_not(None)).order_by(table.c.deleted_at.desc())
-            ).mappings().all()
+            rows = (
+                conn.execute(
+                    select(table)
+                    .where(table.c.deleted_at.is_not(None))
+                    .order_by(table.c.deleted_at.desc())
+                )
+                .mappings()
+                .all()
+            )
             result[table.name] = [dict(row) for row in rows]
     return result
 
@@ -108,15 +118,21 @@ def restore_record(type_: str, record_id: int):
             status_code=400,
             detail={
                 "error": "Activities cannot be restored individually",
-                "fix": "Activities are restored when their contact or deal is restored.",
+                "fix": "Activities are restored with their contact or deal.",
             },
         )
     table = _table_for(type_)
     now = datetime.now()
     with engine.begin() as conn:
-        row = conn.execute(
-            select(table).where(table.c.id == record_id, table.c.deleted_at.is_not(None))
-        ).mappings().first()
+        row = (
+            conn.execute(
+                select(table).where(
+                    table.c.id == record_id, table.c.deleted_at.is_not(None)
+                )
+            )
+            .mappings()
+            .first()
+        )
         if row is None:
             raise _not_found(type_)
 
@@ -127,12 +143,16 @@ def restore_record(type_: str, record_id: int):
         if table is models.organizations:
             # Restore linked contacts, then their activities, then deals and
             # their activities, in dependency order.
-            contacts = conn.execute(
-                select(models.contacts).where(
-                    models.contacts.c.organization_id == record_id,
-                    models.contacts.c.deleted_at.is_not(None),
+            contacts = (
+                conn.execute(
+                    select(models.contacts).where(
+                        models.contacts.c.organization_id == record_id,
+                        models.contacts.c.deleted_at.is_not(None),
+                    )
                 )
-            ).mappings().all()
+                .mappings()
+                .all()
+            )
             contact_ids = [c["id"] for c in contacts]
             if contact_ids:
                 conn.execute(
@@ -149,12 +169,16 @@ def restore_record(type_: str, record_id: int):
                     .values(deleted_at=None, updated_at=now)
                 )
 
-            deals = conn.execute(
-                select(models.deals).where(
-                    models.deals.c.organization_id == record_id,
-                    models.deals.c.deleted_at.is_not(None),
+            deals = (
+                conn.execute(
+                    select(models.deals).where(
+                        models.deals.c.organization_id == record_id,
+                        models.deals.c.deleted_at.is_not(None),
+                    )
                 )
-            ).mappings().all()
+                .mappings()
+                .all()
+            )
             deal_ids = [d["id"] for d in deals]
             if deal_ids:
                 conn.execute(
@@ -201,13 +225,17 @@ def restore_record(type_: str, record_id: int):
             restored_deal_stages.setdefault(row["stage"], []).append(record_id)
 
         conn.execute(
-            update(table).where(table.c.id == record_id).values(deleted_at=None, updated_at=now)
+            update(table)
+            .where(table.c.id == record_id)
+            .values(deleted_at=None, updated_at=now)
         )
 
         # Restored deals rejoin the board at the end of their stage column, so
         # the column stays a dense 1..N sequence and the order survives refresh.
         for stage, restored_ids in restored_deal_stages.items():
-            reindex_stage_positions(conn, stage, now, append_ids=tuple(sorted(restored_ids)))
+            reindex_stage_positions(
+                conn, stage, now, append_ids=tuple(sorted(restored_ids))
+            )
 
     return {"restored": type_, "id": record_id}
 
@@ -225,7 +253,9 @@ def _purge_organization(conn, org_id: int) -> None:
     contact_ids = [
         row
         for row in conn.execute(
-            select(models.contacts.c.id).where(models.contacts.c.organization_id == org_id)
+            select(models.contacts.c.id).where(
+                models.contacts.c.organization_id == org_id
+            )
         ).scalars()
     ]
     deal_ids = [
@@ -237,7 +267,9 @@ def _purge_organization(conn, org_id: int) -> None:
     # Activities first (they reference contacts and deals).
     if contact_ids:
         conn.execute(
-            delete(models.activities).where(models.activities.c.contact_id.in_(contact_ids))
+            delete(models.activities).where(
+                models.activities.c.contact_id.in_(contact_ids)
+            )
         )
     if deal_ids:
         conn.execute(
@@ -259,8 +291,12 @@ def _purge_organization(conn, org_id: int) -> None:
     if deal_ids:
         conn.execute(delete(models.deals).where(models.deals.c.id.in_(deal_ids)))
     if contact_ids:
-        conn.execute(delete(models.contacts).where(models.contacts.c.id.in_(contact_ids)))
-    conn.execute(delete(models.organizations).where(models.organizations.c.id == org_id))
+        conn.execute(
+            delete(models.contacts).where(models.contacts.c.id.in_(contact_ids))
+        )
+    conn.execute(
+        delete(models.organizations).where(models.organizations.c.id == org_id)
+    )
 
 
 def _purge_contact(conn, contact_id: int) -> None:
@@ -288,7 +324,9 @@ def _purge_contact(conn, contact_id: int) -> None:
 
 def _purge_deal(conn, deal_id: int) -> None:
     """Hard-remove a deal and its activities, mirroring deal deletion."""
-    conn.execute(delete(models.activities).where(models.activities.c.deal_id == deal_id))
+    conn.execute(
+        delete(models.activities).where(models.activities.c.deal_id == deal_id)
+    )
     conn.execute(delete(models.deals).where(models.deals.c.id == deal_id))
 
 
@@ -311,9 +349,15 @@ def purge_record(type_: str, record_id: int):
         )
     table = _table_for(type_)
     with engine.begin() as conn:
-        row = conn.execute(
-            select(table).where(table.c.id == record_id, table.c.deleted_at.is_not(None))
-        ).mappings().first()
+        row = (
+            conn.execute(
+                select(table).where(
+                    table.c.id == record_id, table.c.deleted_at.is_not(None)
+                )
+            )
+            .mappings()
+            .first()
+        )
         if row is None:
             raise _not_found(type_)
 

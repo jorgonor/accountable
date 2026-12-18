@@ -9,16 +9,16 @@ const frontendPort = process.env.ACCOUNTABLE_FRONTEND_PORT ?? '5173';
 
 // No auto browser launch: the salesperson opens the browser themselves.
 export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: Number(frontendPort),
-    open: false,
-    host: true,
-    proxy: {
-      '/api': {
-        target: `http://localhost:${backendPort}`,
-        changeOrigin: true
-      },
+    plugins: [react()],
+    server: {
+        port: Number(frontendPort),
+        open: false,
+        host: true,
+        proxy: {
+            '/api': {
+                target: `http://localhost:${backendPort}`,
+                changeOrigin: true,
+            },
+        },
     },
-  },
 });

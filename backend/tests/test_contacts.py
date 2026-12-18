@@ -12,7 +12,12 @@ def test_create_contact_requires_name_and_organization(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     resp = client.post(
         "/api/contacts",
-        json={"organization_id": org["id"], "name": "Dana Reed", "email": "dana@acme.example", "status": "customer"},
+        json={
+            "organization_id": org["id"],
+            "name": "Dana Reed",
+            "email": "dana@acme.example",
+            "status": "customer",
+        },
     )
     assert resp.status_code == 201
     assert resp.json()["status"] == "customer"
@@ -20,8 +25,14 @@ def test_create_contact_requires_name_and_organization(client):
 
 def test_list_contacts_status_filter(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
-    client.post("/api/contacts", json={"organization_id": org["id"], "name": "Lead", "status": "lead"})
-    client.post("/api/contacts", json={"organization_id": org["id"], "name": "Customer", "status": "customer"})
+    client.post(
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Lead", "status": "lead"},
+    )
+    client.post(
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Customer", "status": "customer"},
+    )
 
     resp = client.get("/api/contacts?status=lead")
     assert resp.status_code == 200
@@ -35,7 +46,8 @@ def test_list_contacts_status_filter(client):
 def test_update_and_soft_delete_contact(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Dana", "status": "lead"},
     ).json()
 
     resp = client.patch(f"/api/contacts/{contact['id']}", json={"status": "customer"})
@@ -54,7 +66,8 @@ def test_update_and_soft_delete_contact(client):
 def test_delete_already_soft_deleted_contact(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Dana", "status": "lead"},
     ).json()
 
     client.delete(f"/api/contacts/{contact['id']}")
@@ -73,5 +86,7 @@ def _count(table):
 def _active_count(table):
     with engine.connect() as conn:
         return len(
-            conn.execute(table.select().where(table.c.deleted_at.is_(None))).mappings().all()
+            conn.execute(table.select().where(table.c.deleted_at.is_(None)))
+            .mappings()
+            .all()
         )

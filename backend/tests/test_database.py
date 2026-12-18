@@ -13,7 +13,7 @@ def test_runs_against_test_database():
 
 
 def test_pragma_foreign_keys_is_on():
-    """SQLite enforces foreign keys only when PRAGMA foreign_keys=ON (per connection)."""
+    """SQLite enforces foreign keys only when PRAGMA foreign_keys=ON."""
     with engine.connect() as conn:
         row = conn.execute(text("PRAGMA foreign_keys")).fetchone()
         assert row is not None and int(row[0]) == 1
@@ -35,7 +35,6 @@ def test_foreign_keys_use_no_action():
 
 
 def test_no_on_delete_cascade_anywhere():
-    from sqlalchemy import inspect
 
     inspector = inspect(engine)
     for table_name in inspector.get_table_names():
@@ -56,7 +55,11 @@ def test_no_on_delete_cascade_anywhere():
 def test_foreign_key_enforcement_rejects_orphan():
     """With PRAGMA foreign_keys=ON, inserting an orphan contact is rejected."""
     with engine.begin() as conn:
-        conn.execute(models.organizations.insert().values(name="Org", website=None, industry=None, notes=None))
+        conn.execute(
+            models.organizations.insert().values(
+                name="Org", website=None, industry=None, notes=None
+            )
+        )
     with engine.begin() as conn:
         with pytest.raises(Exception):
             conn.execute(
@@ -69,7 +72,11 @@ def test_foreign_key_enforcement_rejects_orphan():
 def test_value_cents_is_integer_not_float():
     """deals.value_cents is stored as INTEGER, never float."""
     with engine.begin() as conn:
-        conn.execute(models.organizations.insert().values(name="Org", website=None, industry=None, notes=None))
+        conn.execute(
+            models.organizations.insert().values(
+                name="Org", website=None, industry=None, notes=None
+            )
+        )
         conn.execute(
             models.deals.insert().values(
                 organization_id=1,
@@ -81,6 +88,7 @@ def test_value_cents_is_integer_not_float():
             )
         )
         row = conn.execute(models.deals.select()).mappings().first()
+        assert row is not None
     assert isinstance(row["value_cents"], int)
     assert not isinstance(row["value_cents"], float)
     assert row["value_cents"] == 12345

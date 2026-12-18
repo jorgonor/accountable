@@ -87,17 +87,32 @@ def create_contact(payload: dict):
     }
     with engine.begin() as conn:
         result = conn.execute(TABLE.insert().values(**values))
-        contact_id = result.inserted_primary_key[0]
-        row = conn.execute(select(TABLE).where(TABLE.c.id == contact_id)).mappings().first()
+        pk = result.inserted_primary_key
+        if pk is None:
+            raise _not_found("Contact")
+        contact_id = pk[0]
+        row = (
+            conn.execute(select(TABLE).where(TABLE.c.id == contact_id))
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise _not_found("Contact")
     return dict(row)
 
 
 @router.get("/{contact_id}")
 def get_contact(contact_id: int):
     with engine.connect() as conn:
-        row = conn.execute(
-            select(TABLE).where(TABLE.c.id == contact_id, TABLE.c.deleted_at.is_(None))
-        ).mappings().first()
+        row = (
+            conn.execute(
+                select(TABLE).where(
+                    TABLE.c.id == contact_id, TABLE.c.deleted_at.is_(None)
+                )
+            )
+            .mappings()
+            .first()
+        )
     if row is None:
         raise _not_found("Contact")
     return dict(row)
@@ -132,7 +147,13 @@ def update_contact(contact_id: int, payload: dict):
         )
         if result.rowcount == 0:
             raise _not_found("Contact")
-        row = conn.execute(select(TABLE).where(TABLE.c.id == contact_id)).mappings().first()
+        row = (
+            conn.execute(select(TABLE).where(TABLE.c.id == contact_id))
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise _not_found("Contact")
     return dict(row)
 
 
@@ -145,14 +166,22 @@ def delete_contact(contact_id: int):
     soft-deleted and sent to the recycle bin.
     """
     with engine.begin() as conn:
-        contact = conn.execute(
-            select(TABLE).where(TABLE.c.id == contact_id, TABLE.c.deleted_at.is_(None))
-        ).mappings().first()
+        contact = (
+            conn.execute(
+                select(TABLE).where(
+                    TABLE.c.id == contact_id, TABLE.c.deleted_at.is_(None)
+                )
+            )
+            .mappings()
+            .first()
+        )
         if contact is None:
             raise _not_found("Contact")
 
         active_deals = conn.execute(
-            select(func.count()).select_from(models.deals).where(
+            select(func.count())
+            .select_from(models.deals)
+            .where(
                 models.deals.c.contact_id == contact_id,
                 models.deals.c.deleted_at.is_(None),
             )
@@ -167,7 +196,15 @@ def delete_contact(contact_id: int):
 
         now = datetime.now()
         conn.execute(
-            update(TABLE).where(TABLE.c.id == contact_id).values(deleted_at=now, updated_at=now)
+            update(TABLE)
+            .where(TABLE.c.id == contact_id)
+            .values(deleted_at=now, updated_at=now)
         )
-        row = conn.execute(select(TABLE).where(TABLE.c.id == contact_id)).mappings().first()
+        row = (
+            conn.execute(select(TABLE).where(TABLE.c.id == contact_id))
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise _not_found("Contact")
     return {"contact": dict(row)}

@@ -12,7 +12,9 @@ def _count(table):
 def _active_count(table):
     with engine.connect() as conn:
         return len(
-            conn.execute(table.select().where(table.c.deleted_at.is_(None))).mappings().all()
+            conn.execute(table.select().where(table.c.deleted_at.is_(None)))
+            .mappings()
+            .all()
         )
 
 
@@ -20,7 +22,13 @@ def test_create_deal_value_cents_is_integer(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     resp = client.post(
         "/api/deals",
-        json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 12345, "probability": 10},
+        json={
+            "organization_id": org["id"],
+            "name": "D",
+            "stage": "new",
+            "value_cents": 12345,
+            "probability": 10,
+        },
     )
     assert resp.status_code == 201
     body = resp.json()
@@ -30,7 +38,13 @@ def test_create_deal_value_cents_is_integer(client):
 
     resp = client.post(
         "/api/deals",
-        json={"organization_id": org["id"], "name": "E", "stage": "new", "value_cents": 12.5, "probability": 10},
+        json={
+            "organization_id": org["id"],
+            "name": "E",
+            "stage": "new",
+            "value_cents": 12.5,
+            "probability": 10,
+        },
     )
     assert resp.status_code == 400
     assert "fix" in resp.json()["detail"]
@@ -40,7 +54,13 @@ def test_stage_change_stores_probability_as_provided_and_writes_activity(client)
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     deal = client.post(
         "/api/deals",
-        json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 1000, "probability": 10},
+        json={
+            "organization_id": org["id"],
+            "name": "D",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+        },
     ).json()
 
     # Drag to proposal with a manually provided probability.
@@ -64,7 +84,13 @@ def test_probability_kept_until_next_stage_change(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     deal = client.post(
         "/api/deals",
-        json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 1000, "probability": 10},
+        json={
+            "organization_id": org["id"],
+            "name": "D",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+        },
     ).json()
 
     # Change a non-stage field: probability must be kept.
@@ -73,7 +99,9 @@ def test_probability_kept_until_next_stage_change(client):
     assert resp.json()["probability"] == 10
 
     # Change stage again: new probability provided is stored.
-    resp = client.patch(f"/api/deals/{deal['id']}", json={"stage": "won", "probability": 100})
+    resp = client.patch(
+        f"/api/deals/{deal['id']}", json={"stage": "won", "probability": 100}
+    )
     assert resp.status_code == 200
     assert resp.json()["probability"] == 100
 
@@ -81,7 +109,14 @@ def test_probability_kept_until_next_stage_change(client):
 def test_soft_delete_deal(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     deal = client.post(
-        "/api/deals", json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 1000, "probability": 10}
+        "/api/deals",
+        json={
+            "organization_id": org["id"],
+            "name": "D",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+        },
     ).json()
 
     resp = client.delete(f"/api/deals/{deal['id']}")
@@ -94,7 +129,13 @@ def test_delete_already_soft_deleted_deal(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     deal = client.post(
         "/api/deals",
-        json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 1000, "probability": 10},
+        json={
+            "organization_id": org["id"],
+            "name": "D",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+        },
     ).json()
 
     client.delete(f"/api/deals/{deal['id']}")

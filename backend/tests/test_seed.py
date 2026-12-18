@@ -21,12 +21,62 @@ def test_seed_fixed_counts():
 def test_seed_counts_by_organization():
     seed()
     with engine.connect() as conn:
-        org1 = conn.execute(models.organizations.select().where(models.organizations.c.name == "Acme Corp")).mappings().first()
-        org2 = conn.execute(models.organizations.select().where(models.organizations.c.name == "Globex")).mappings().first()
-        c1 = conn.execute(models.contacts.select().where(models.contacts.c.organization_id == org1["id"])).mappings().all()
-        c2 = conn.execute(models.contacts.select().where(models.contacts.c.organization_id == org2["id"])).mappings().all()
-        d1 = conn.execute(models.deals.select().where(models.deals.c.organization_id == org1["id"])).mappings().all()
-        d2 = conn.execute(models.deals.select().where(models.deals.c.organization_id == org2["id"])).mappings().all()
+        org1 = (
+            conn.execute(
+                models.organizations.select().where(
+                    models.organizations.c.name == "Acme Corp"
+                )
+            )
+            .mappings()
+            .first()
+        )
+        assert org1 is not None
+        org2 = (
+            conn.execute(
+                models.organizations.select().where(
+                    models.organizations.c.name == "Globex"
+                )
+            )
+            .mappings()
+            .first()
+        )
+        assert org2 is not None
+        c1 = (
+            conn.execute(
+                models.contacts.select().where(
+                    models.contacts.c.organization_id == org1["id"]
+                )
+            )
+            .mappings()
+            .all()
+        )
+        c2 = (
+            conn.execute(
+                models.contacts.select().where(
+                    models.contacts.c.organization_id == org2["id"]
+                )
+            )
+            .mappings()
+            .all()
+        )
+        d1 = (
+            conn.execute(
+                models.deals.select().where(
+                    models.deals.c.organization_id == org1["id"]
+                )
+            )
+            .mappings()
+            .all()
+        )
+        d2 = (
+            conn.execute(
+                models.deals.select().where(
+                    models.deals.c.organization_id == org2["id"]
+                )
+            )
+            .mappings()
+            .all()
+        )
     assert len(c1) == 2
     assert len(c2) == 2
     assert len(d1) == 3

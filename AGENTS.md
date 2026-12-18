@@ -16,7 +16,17 @@ Update `docs/STATUS.md` when you finish a piece of work.
 ## Testing
 
 Run all unit and end-to-end tests:
+
 ```bash
 npm test
 ```
+
 This runs backend tests (`pytest`), frontend tests (`vitest`), and Playwright E2E tests (`playwright`), failing if any suite fails.
+
+Run all checks (lint, type-check, secrets, formatting, tests):
+
+```bash
+npm run check
+```
+
+There is also `npm run check:quick` (same checks without the end-to-end tests) and `npm run format` to fix formatting.

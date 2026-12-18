@@ -89,7 +89,9 @@ def reindex_stage_positions(
         conn.execute(
             select(TABLE.c.id)
             .where(TABLE.c.stage == stage, TABLE.c.deleted_at.is_(None))
-            .order_by(TABLE.c.position.asc(), TABLE.c.created_at.asc(), TABLE.c.id.asc())
+            .order_by(
+                TABLE.c.position.asc(), TABLE.c.created_at.asc(), TABLE.c.id.asc()
+            )
         ).scalars()
     )
     appended = [deal_id for deal_id in append_ids if deal_id in ids]
@@ -105,7 +107,9 @@ def reindex_stage_positions(
         ids.insert(slot, moved_id)
     for position, deal_id in enumerate(ids, start=1):
         conn.execute(
-            update(TABLE).where(TABLE.c.id == deal_id).values(position=position, updated_at=now)
+            update(TABLE)
+            .where(TABLE.c.id == deal_id)
+            .values(position=position, updated_at=now)
         )
 
 
@@ -157,7 +161,7 @@ def create_deal(payload: dict):
             status_code=400,
             detail={
                 "error": "value_cents must be an integer (cents)",
-                "fix": "Provide the deal amount as an integer number of cents, never a float.",
+                "fix": "Provide the deal amount as an integer number of cents.",
             },
         )
     probability = payload.get("probability", 0)
@@ -170,12 +174,14 @@ def create_deal(payload: dict):
             },
         )
     position = payload.get("position")
-    if position is not None and (not isinstance(position, int) or isinstance(position, bool)):
+    if position is not None and (
+        not isinstance(position, int) or isinstance(position, bool)
+    ):
         raise HTTPException(
             status_code=400,
             detail={
                 "error": "position must be an integer (card order within its stage)",
-                "fix": "Provide the position as an integer, or omit it to append the deal to the end of its column.",
+                "fix": "Provide the position as an integer, or omit it to append.",
             },
         )
     now = datetime.now()
@@ -204,25 +210,35 @@ def create_deal(payload: dict):
             ).scalar_one()
             values["position"] = highest + 1
         result = conn.execute(TABLE.insert().values(**values))
-        deal_id = result.inserted_primary_key[0]
-        row = conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()
+        pk = result.inserted_primary_key
+        if pk is None:
+            raise _not_found("Deal")
+        deal_id = pk[0]
+        row = (
+            conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()
+        )
+        if row is None:
+            raise _not_found("Deal")
     return dict(row)
 
 
 @router.get("/{deal_id}")
 def get_deal(deal_id: int):
     with engine.connect() as conn:
-        row = conn.execute(
-            select(TABLE).where(TABLE.c.id == deal_id, TABLE.c.deleted_at.is_(None))
-        ).mappings().first()
+        row = (
+            conn.execute(
+                select(TABLE).where(TABLE.c.id == deal_id, TABLE.c.deleted_at.is_(None))
+            )
+            .mappings()
+            .first()
+        )
     if row is None:
         raise _not_found("Deal")
     return dict(row)
 
 
-@router.patch("/{deal_id}")
-def update_deal(deal_id: int, payload: dict):
-    payload = payload or {}
+def _parse_update_fields(payload: dict) -> dict:
+    """Validate and parse the updatable fields for PATCH /deals/{deal_id}."""
     fields = {key: payload[key] for key in _UPDATABLE_FIELDS if key in payload}
     if not fields:
         raise HTTPException(
@@ -243,7 +259,7 @@ def update_deal(deal_id: int, payload: dict):
                 status_code=400,
                 detail={
                     "error": "value_cents must be an integer (cents)",
-                    "fix": "Provide the deal amount as an integer number of cents, never a float.",
+                    "fix": "Provide the deal amount as an integer number of cents.",
                 },
             )
     if "probability" in fields:
@@ -270,16 +286,26 @@ def update_deal(deal_id: int, payload: dict):
             raise HTTPException(
                 status_code=400,
                 detail={
-                    "error": "position must be an integer (card order within its stage)",
-                    "fix": "Provide the position as an integer, or omit it to keep the current order.",
+                    "error": "position must be an integer",
+                    "fix": "Provide the position as an integer, or omit it.",
                 },
             )
+    return fields
+
+
+@router.patch("/{deal_id}")
+def update_deal(deal_id: int, payload: dict):
+    fields = _parse_update_fields(payload)
 
     now = datetime.now()
     with engine.begin() as conn:
-        deal = conn.execute(
-            select(TABLE).where(TABLE.c.id == deal_id, TABLE.c.deleted_at.is_(None))
-        ).mappings().first()
+        deal = (
+            conn.execute(
+                select(TABLE).where(TABLE.c.id == deal_id, TABLE.c.deleted_at.is_(None))
+            )
+            .mappings()
+            .first()
+        )
         if deal is None:
             raise _not_found("Deal")
 
@@ -337,7 +363,11 @@ def update_deal(deal_id: int, payload: dict):
             if stage_changed:
                 # Close the gap the moved deal left in its source column.
                 reindex_stage_positions(conn, previous_stage, now)
-        row = conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()
+        row = (
+            conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()
+        )
+        if row is None:
+            raise _not_found("Deal")
     return dict(row)
 
 
@@ -345,9 +375,13 @@ def update_deal(deal_id: int, payload: dict):
 def delete_deal(deal_id: int):
     """Soft-delete a deal and its activities."""
     with engine.begin() as conn:
-        deal = conn.execute(
-            select(TABLE).where(TABLE.c.id == deal_id, TABLE.c.deleted_at.is_(None))
-        ).mappings().first()
+        deal = (
+            conn.execute(
+                select(TABLE).where(TABLE.c.id == deal_id, TABLE.c.deleted_at.is_(None))
+            )
+            .mappings()
+            .first()
+        )
         if deal is None:
             raise _not_found("Deal")
         now = datetime.now()
@@ -362,7 +396,13 @@ def delete_deal(deal_id: int):
         )
         # Soft-delete the deal.
         conn.execute(
-            update(TABLE).where(TABLE.c.id == deal_id).values(deleted_at=now, updated_at=now)
+            update(TABLE)
+            .where(TABLE.c.id == deal_id)
+            .values(deleted_at=now, updated_at=now)
         )
-        deal = conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()
+        deal = (
+            conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()
+        )
+        if deal is None:
+            raise _not_found("Deal")
     return {"deal": dict(deal)}

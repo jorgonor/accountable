@@ -1,8 +1,5 @@
 """Pipeline tests: grouping by stage with position, position reindexing."""
 
-from backend.database import engine
-from backend import models
-
 
 def _positions_by_stage(client, stage):
     resp = client.get("/api/pipeline")
@@ -22,9 +19,39 @@ def test_pipeline_has_all_six_stages(client):
 
 def test_deals_grouped_by_stage_ordered_by_position(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
-    client.post("/api/deals", json={"organization_id": org["id"], "name": "A", "stage": "new", "value_cents": 1000, "probability": 10, "position": 3})
-    client.post("/api/deals", json={"organization_id": org["id"], "name": "B", "stage": "new", "value_cents": 1000, "probability": 10, "position": 1})
-    client.post("/api/deals", json={"organization_id": org["id"], "name": "C", "stage": "qualified", "value_cents": 1000, "probability": 25, "position": 1})
+    client.post(
+        "/api/deals",
+        json={
+            "organization_id": org["id"],
+            "name": "A",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+            "position": 3,
+        },
+    )
+    client.post(
+        "/api/deals",
+        json={
+            "organization_id": org["id"],
+            "name": "B",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+            "position": 1,
+        },
+    )
+    client.post(
+        "/api/deals",
+        json={
+            "organization_id": org["id"],
+            "name": "C",
+            "stage": "qualified",
+            "value_cents": 1000,
+            "probability": 25,
+            "position": 1,
+        },
+    )
 
     resp = client.get("/api/pipeline")
     new_deals = [d["name"] for d in resp.json()["columns"][0]["deals"]]
@@ -35,15 +62,37 @@ def test_deals_grouped_by_stage_ordered_by_position(client):
 
 def test_position_reindexing_persists(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
-    deal_a = client.post("/api/deals", json={"organization_id": org["id"], "name": "A", "stage": "new", "value_cents": 1000, "probability": 10, "position": 1}).json()
-    deal_b = client.post("/api/deals", json={"organization_id": org["id"], "name": "B", "stage": "new", "value_cents": 1000, "probability": 10, "position": 2}).json()
+    deal_a = client.post(
+        "/api/deals",
+        json={
+            "organization_id": org["id"],
+            "name": "A",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+            "position": 1,
+        },
+    ).json()
+    deal_b = client.post(
+        "/api/deals",
+        json={
+            "organization_id": org["id"],
+            "name": "B",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+            "position": 2,
+        },
+    ).json()
 
     # Reindex: A moves to position 2, B to position 1.
     client.patch(f"/api/deals/{deal_a['id']}", json={"position": 2})
     client.patch(f"/api/deals/{deal_b['id']}", json={"position": 1})
 
     assert _positions_by_stage(client, "new") == [1, 2]
-    names = [d["name"] for d in client.get("/api/pipeline").json()["columns"][0]["deals"]]
+    names = [
+        d["name"] for d in client.get("/api/pipeline").json()["columns"][0]["deals"]
+    ]
     assert names == ["B", "A"]
 
 
@@ -96,7 +145,9 @@ def test_cross_stage_move_reindexes_source_and_target_columns(client):
     _new_deal(client, org["id"], "B", stage="new")
     _new_deal(client, org["id"], "X", stage="qualified")
 
-    resp = client.patch(f"/api/deals/{deal_a['id']}", json={"stage": "qualified", "position": 1})
+    resp = client.patch(
+        f"/api/deals/{deal_a['id']}", json={"stage": "qualified", "position": 1}
+    )
     assert resp.status_code == 200
 
     # The source column closes the gap the moved deal left; the target column
@@ -155,6 +206,8 @@ def test_restored_deal_rejoins_end_of_its_column(client):
     assert deal_c["position"] == 2
 
     # Restoring B puts it back at the end of the column, positions stay 1..N.
-    assert client.post(f"/api/recycle-bin/deals/{deal_b['id']}/restore").status_code == 200
+    assert (
+        client.post(f"/api/recycle-bin/deals/{deal_b['id']}/restore").status_code == 200
+    )
     assert _positions_by_stage(client, "new") == [1, 2, 3]
     assert _deals_in_column(client, "new") == ["A", "C", "B"]

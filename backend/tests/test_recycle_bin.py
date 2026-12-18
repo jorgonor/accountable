@@ -12,7 +12,9 @@ def _count(table):
 def _active_count(table):
     with engine.connect() as conn:
         return len(
-            conn.execute(table.select().where(table.c.deleted_at.is_(None))).mappings().all()
+            conn.execute(table.select().where(table.c.deleted_at.is_(None)))
+            .mappings()
+            .all()
         )
 
 
@@ -31,7 +33,8 @@ def test_recycle_bin_lists_soft_deleted(client):
 def test_restore_organization_restores_linked_records(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Dana", "status": "lead"},
     ).json()
     deal = client.post(
         "/api/deals",
@@ -44,8 +47,14 @@ def test_restore_organization_restores_linked_records(client):
             "probability": 10,
         },
     ).json()
-    client.post("/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"})
-    client.post("/api/activities", json={"deal_id": deal["id"], "type": "note", "description": "note"})
+    client.post(
+        "/api/activities",
+        json={"contact_id": contact["id"], "type": "call", "description": "hi"},
+    )
+    client.post(
+        "/api/activities",
+        json={"deal_id": deal["id"], "type": "note", "description": "note"},
+    )
 
     # Delete the org (cascade soft-deletes everything).
     client.delete(f"/api/organizations/{org['id']}")
@@ -85,7 +94,8 @@ def test_purge_hard_removes(client):
 def test_purge_organization_cascades_to_linked_records(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Dana", "status": "lead"},
     ).json()
     deal = client.post(
         "/api/deals",
@@ -98,8 +108,14 @@ def test_purge_organization_cascades_to_linked_records(client):
             "probability": 10,
         },
     ).json()
-    client.post("/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"})
-    client.post("/api/activities", json={"deal_id": deal["id"], "type": "note", "description": "note"})
+    client.post(
+        "/api/activities",
+        json={"contact_id": contact["id"], "type": "call", "description": "hi"},
+    )
+    client.post(
+        "/api/activities",
+        json={"deal_id": deal["id"], "type": "note", "description": "note"},
+    )
 
     # Delete the org (cascade soft-deletes everything), then purge it: the
     # whole family is hard-removed. Purge is a plain cascade.
@@ -118,7 +134,8 @@ def test_purge_organization_cascades_to_linked_records(client):
 def test_restore_contact_refused_when_org_soft_deleted(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Dana", "status": "lead"},
     ).json()
     # Deleting the org cascade-soft-deletes the contact too.
     client.delete(f"/api/organizations/{org['id']}")
@@ -166,7 +183,8 @@ def test_restore_deal_refused_when_org_soft_deleted(client):
 def test_contact_delete_blocked_by_active_deal(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Dana", "status": "lead"},
     ).json()
     deal = client.post(
         "/api/deals",
@@ -208,10 +226,12 @@ def test_contact_delete_blocked_by_active_deal(client):
 def test_restore_contact_restores_its_activities(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Dana", "status": "lead"},
     ).json()
     activity = client.post(
-        "/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"}
+        "/api/activities",
+        json={"contact_id": contact["id"], "type": "call", "description": "hi"},
     ).json()
     # Soft-delete the activity, then the contact.
     client.delete(f"/api/activities/{activity['id']}")
@@ -239,7 +259,8 @@ def test_restore_deal_restores_its_activities(client):
         },
     ).json()
     activity = client.post(
-        "/api/activities", json={"deal_id": deal["id"], "type": "note", "description": "note"}
+        "/api/activities",
+        json={"deal_id": deal["id"], "type": "note", "description": "note"},
     ).json()
     # Soft-delete the activity, then the deal (deal delete also cascades to
     # its activities, but this one is already soft-deleted).
@@ -273,13 +294,16 @@ def test_restore_activity_refused(client):
     contact = client.post(
         "/api/contacts",
         json={
-            "organization_id": client.post("/api/organizations", json={"name": "Acme"}).json()["id"],
+            "organization_id": client.post(
+                "/api/organizations", json={"name": "Acme"}
+            ).json()["id"],
             "name": "Dana",
             "status": "lead",
         },
     ).json()
     activity = client.post(
-        "/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"}
+        "/api/activities",
+        json={"contact_id": contact["id"], "type": "call", "description": "hi"},
     ).json()
     client.delete(f"/api/activities/{activity['id']}")
 
@@ -293,13 +317,16 @@ def test_purge_activity_refused(client):
     contact = client.post(
         "/api/contacts",
         json={
-            "organization_id": client.post("/api/organizations", json={"name": "Acme"}).json()["id"],
+            "organization_id": client.post(
+                "/api/organizations", json={"name": "Acme"}
+            ).json()["id"],
             "name": "Dana",
             "status": "lead",
         },
     ).json()
     activity = client.post(
-        "/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"}
+        "/api/activities",
+        json={"contact_id": contact["id"], "type": "call", "description": "hi"},
     ).json()
     client.delete(f"/api/activities/{activity['id']}")
 
@@ -321,7 +348,10 @@ def test_purge_deal_removes_its_activities(client):
             "probability": 10,
         },
     ).json()
-    client.post("/api/activities", json={"deal_id": deal["id"], "type": "note", "description": "note"})
+    client.post(
+        "/api/activities",
+        json={"deal_id": deal["id"], "type": "note", "description": "note"},
+    )
     # Deleting a deal soft-deletes its activities too.
     client.delete(f"/api/deals/{deal['id']}")
     bin_before = client.get("/api/recycle-bin").json()

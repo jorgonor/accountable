@@ -13,32 +13,37 @@ import { test as base, expect } from '@playwright/test';
 import { ensureApp, resetToSampleData, stopApp } from './app';
 
 export const test = base.extend<{ consoleErrors: string[] }>({
-  app: [
-    async ({}, use) => {
-      await ensureApp();
-      await use();
-      await stopApp();
-    },
-    { scope: 'worker', auto: true },
-  ],
+    app: [
+        async ({}, use) => {
+            await ensureApp();
+            await use();
+            await stopApp();
+        },
+        { scope: 'worker', auto: true },
+    ],
 
-  sampleData: [
-    async ({}, use) => {
-      await resetToSampleData();
-      await use();
-    },
-    { auto: true },
-  ],
+    sampleData: [
+        async ({}, use) => {
+            await resetToSampleData();
+            await use();
+        },
+        { auto: true },
+    ],
 
-  consoleErrors: async ({ page }, use, testInfo) => {
-    const errors: string[] = [];
-    page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
-    });
-    page.on('pageerror', (error) => errors.push(`Uncaught page error: ${error.message}`));
-    await use(errors);
-    expect(errors, `Browser console errors during "${testInfo.title}"`).toEqual([]);
-  },
+    consoleErrors: async ({ page }, use, testInfo) => {
+        const errors: string[] = [];
+        page.on('console', (message) => {
+            if (message.type() === 'error') errors.push(message.text());
+        });
+        page.on('pageerror', (error) =>
+            errors.push(`Uncaught page error: ${error.message}`),
+        );
+        await use(errors);
+        expect(
+            errors,
+            `Browser console errors during "${testInfo.title}"`,
+        ).toEqual([]);
+    },
 });
 
 export { expect };

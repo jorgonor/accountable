@@ -16,249 +16,288 @@ import { OrganizationForm } from '../components/forms/OrganizationForm';
 import type { Contact, Deal } from '../types';
 
 export function OrganizationDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const orgId = Number(id);
-  const navigate = useNavigate();
-  const toast = useToast();
+    const { id } = useParams<{ id: string }>();
+    const orgId = Number(id);
+    const navigate = useNavigate();
+    const toast = useToast();
 
-  const org = useResource(() => api.organizations.get(orgId), [orgId]);
-  const contacts = useResource(() => api.contacts.list(), []);
-  const deals = useResource(() => api.deals.list(), []);
+    const org = useResource(() => api.organizations.get(orgId), [orgId]);
+    const contacts = useResource(() => api.contacts.list(), []);
+    const deals = useResource(() => api.deals.list(), []);
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+    const [formOpen, setFormOpen] = useState(false);
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const orgContacts = useMemo(
-    () => (contacts.data ?? []).filter((contact) => contact.organization_id === orgId),
-    [contacts.data, orgId],
-  );
-  const orgDeals = useMemo(
-    () => (deals.data ?? []).filter((deal) => deal.organization_id === orgId),
-    [deals.data, orgId],
-  );
+    const orgContacts = useMemo(
+        () =>
+            (contacts.data ?? []).filter(
+                (contact) => contact.organization_id === orgId,
+            ),
+        [contacts.data, orgId],
+    );
+    const orgDeals = useMemo(
+        () =>
+            (deals.data ?? []).filter((deal) => deal.organization_id === orgId),
+        [deals.data, orgId],
+    );
 
-  const contactColumns = useMemo<ColumnDef<Contact>[]>(
-    () => [
-      {
-        key: 'name',
-        header: 'Name',
-        sortValue: (contact) => contact.name.toLowerCase(),
-        render: (contact) => <Link to={`/contacts/${contact.id}`}>{contact.name}</Link>,
-      },
-      {
-        key: 'job_title',
-        header: 'Job title',
-        sortValue: (contact) => (contact.job_title ?? '').toLowerCase(),
-        render: (contact) => contact.job_title ?? '—',
-      },
-      {
-        key: 'status',
-        header: 'Status',
-        sortValue: (contact) => contact.status,
-        render: (contact) => <Badge tone={statusTone(contact.status)}>{contact.status}</Badge>,
-      },
-      {
-        key: 'email',
-        header: 'Email',
-        render: (contact) => contact.email ?? '—',
-      },
-    ],
-    [],
-  );
+    const contactColumns = useMemo<ColumnDef<Contact>[]>(
+        () => [
+            {
+                key: 'name',
+                header: 'Name',
+                sortValue: (contact) => contact.name.toLowerCase(),
+                render: (contact) => (
+                    <Link to={`/contacts/${contact.id}`}>{contact.name}</Link>
+                ),
+            },
+            {
+                key: 'job_title',
+                header: 'Job title',
+                sortValue: (contact) => (contact.job_title ?? '').toLowerCase(),
+                render: (contact) => contact.job_title ?? '—',
+            },
+            {
+                key: 'status',
+                header: 'Status',
+                sortValue: (contact) => contact.status,
+                render: (contact) => (
+                    <Badge tone={statusTone(contact.status)}>
+                        {contact.status}
+                    </Badge>
+                ),
+            },
+            {
+                key: 'email',
+                header: 'Email',
+                render: (contact) => contact.email ?? '—',
+            },
+        ],
+        [],
+    );
 
-  const dealColumns = useMemo<ColumnDef<Deal>[]>(
-    () => [
-      {
-        key: 'name',
-        header: 'Name',
-        sortValue: (deal) => deal.name.toLowerCase(),
-        render: (deal) => <Link to={`/deals/${deal.id}`}>{deal.name}</Link>,
-      },
-      {
-        key: 'stage',
-        header: 'Stage',
-        sortValue: (deal) => deal.stage,
-        render: (deal) => <Badge tone={stageTone(deal.stage)}>{stageLabel(deal.stage)}</Badge>,
-      },
-      {
-        key: 'value',
-        header: 'Value',
-        sortValue: (deal) => deal.value_cents,
-        numeric: true,
-        render: (deal) => formatCurrency(deal.value_cents),
-      },
-      {
-        key: 'expected_close_date',
-        header: 'Expected close',
-        sortValue: (deal) => deal.expected_close_date ?? '',
-        render: (deal) => (deal.expected_close_date ? formatDate(deal.expected_close_date) : '—'),
-      },
-    ],
-    [],
-  );
+    const dealColumns = useMemo<ColumnDef<Deal>[]>(
+        () => [
+            {
+                key: 'name',
+                header: 'Name',
+                sortValue: (deal) => deal.name.toLowerCase(),
+                render: (deal) => (
+                    <Link to={`/deals/${deal.id}`}>{deal.name}</Link>
+                ),
+            },
+            {
+                key: 'stage',
+                header: 'Stage',
+                sortValue: (deal) => deal.stage,
+                render: (deal) => (
+                    <Badge tone={stageTone(deal.stage)}>
+                        {stageLabel(deal.stage)}
+                    </Badge>
+                ),
+            },
+            {
+                key: 'value',
+                header: 'Value',
+                sortValue: (deal) => deal.value_cents,
+                numeric: true,
+                render: (deal) => formatCurrency(deal.value_cents),
+            },
+            {
+                key: 'expected_close_date',
+                header: 'Expected close',
+                sortValue: (deal) => deal.expected_close_date ?? '',
+                render: (deal) =>
+                    deal.expected_close_date
+                        ? formatDate(deal.expected_close_date)
+                        : '—',
+            },
+        ],
+        [],
+    );
 
-  const contactTable = useTableState(orgContacts, contactColumns, {
-    searchText: (contact) => [contact.name, contact.job_title ?? '', contact.email ?? '', contact.status].join(' '),
-    defaultSort: 'name',
-  });
-  const dealTable = useTableState(orgDeals, dealColumns, {
-    searchText: (deal) => [deal.name, deal.stage].join(' '),
-    defaultSort: 'name',
-  });
+    const contactTable = useTableState(orgContacts, contactColumns, {
+        searchText: (contact) =>
+            [
+                contact.name,
+                contact.job_title ?? '',
+                contact.email ?? '',
+                contact.status,
+            ].join(' '),
+        defaultSort: 'name',
+    });
+    const dealTable = useTableState(orgDeals, dealColumns, {
+        searchText: (deal) => [deal.name, deal.stage].join(' '),
+        defaultSort: 'name',
+    });
 
-  async function confirmDelete() {
-    setDeleteError(null);
-    try {
-      await api.organizations.remove(orgId);
-      toast.notify('success', 'Deleted the organization and its linked records.');
-      navigate('/organizations');
-    } catch (err) {
-      setDeleteError(errorMessage(err));
+    async function confirmDelete() {
+        setDeleteError(null);
+        try {
+            await api.organizations.remove(orgId);
+            toast.notify(
+                'success',
+                'Deleted the organization and its linked records.',
+            );
+            navigate('/organizations');
+        } catch (err) {
+            setDeleteError(errorMessage(err));
+        }
     }
-  }
 
-  if (org.error) {
+    if (org.error) {
+        return (
+            <div className="page">
+                <PageHeader title="Organization" />
+                <ErrorNotice message={org.error} />
+                <p>
+                    <Link to="/organizations">Back to organizations</Link>
+                </p>
+            </div>
+        );
+    }
+
+    if (org.loading || !org.data) {
+        return (
+            <div className="page">
+                <PageHeader title="Organization" />
+                <p className="loading">Loading…</p>
+            </div>
+        );
+    }
+
+    const organization = org.data;
+
     return (
-      <div className="page">
-        <PageHeader title="Organization" />
-        <ErrorNotice message={org.error} />
-        <p>
-          <Link to="/organizations">Back to organizations</Link>
-        </p>
-      </div>
-    );
-  }
+        <div className="page">
+            <PageHeader
+                title={organization.name}
+                subtitle={organization.industry ?? undefined}
+                action={
+                    <span className="row-actions">
+                        <button
+                            type="button"
+                            className="button"
+                            onClick={() => setFormOpen(true)}
+                        >
+                            Edit
+                        </button>
+                        <button
+                            type="button"
+                            className="button button-danger"
+                            onClick={() => setConfirmingDelete(true)}
+                        >
+                            Delete
+                        </button>
+                    </span>
+                }
+            />
 
-  if (org.loading || !org.data) {
-    return (
-      <div className="page">
-        <PageHeader title="Organization" />
-        <p className="loading">Loading…</p>
-      </div>
-    );
-  }
+            {deleteError && <ErrorNotice message={deleteError} />}
 
-  const organization = org.data;
+            <section className="card" aria-label="Organization details">
+                <dl className="detail-grid">
+                    <div>
+                        <dt>Website</dt>
+                        <dd>
+                            {organization.website ? (
+                                <a
+                                    href={organization.website}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    {organization.website}
+                                </a>
+                            ) : (
+                                '—'
+                            )}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Industry</dt>
+                        <dd>{organization.industry ?? '—'}</dd>
+                    </div>
+                    <div>
+                        <dt>Notes</dt>
+                        <dd>{organization.notes ?? '—'}</dd>
+                    </div>
+                </dl>
+            </section>
 
-  return (
-    <div className="page">
-      <PageHeader
-        title={organization.name}
-        subtitle={organization.industry ?? undefined}
-        action={
-          <span className="row-actions">
-            <button type="button" className="button" onClick={() => setFormOpen(true)}>
-              Edit
-            </button>
-            <button
-              type="button"
-              className="button button-danger"
-              onClick={() => setConfirmingDelete(true)}
-            >
-              Delete
-            </button>
-          </span>
-        }
-      />
+            <section aria-labelledby="org-contacts-heading">
+                <div className="section-head">
+                    <h2 id="org-contacts-heading">
+                        Contacts ({formatNumber(orgContacts.length)})
+                    </h2>
+                </div>
+                <DataTable
+                    rows={contactTable.visibleRows}
+                    columns={contactColumns}
+                    rowKey={(contact) => contact.id}
+                    query={contactTable.query}
+                    onQueryChange={contactTable.setQuery}
+                    sortKey={contactTable.sortKey}
+                    sortDir={contactTable.sortDir}
+                    onSortToggle={contactTable.toggleSort}
+                    searchPlaceholder="Search contacts"
+                    emptyMessage="No contacts for this organization yet."
+                    loading={contacts.loading}
+                />
+            </section>
 
-      {deleteError && <ErrorNotice message={deleteError} />}
+            <section aria-labelledby="org-deals-heading">
+                <div className="section-head">
+                    <h2 id="org-deals-heading">
+                        Deals ({formatNumber(orgDeals.length)})
+                    </h2>
+                </div>
+                <DataTable
+                    rows={dealTable.visibleRows}
+                    columns={dealColumns}
+                    rowKey={(deal) => deal.id}
+                    query={dealTable.query}
+                    onQueryChange={dealTable.setQuery}
+                    sortKey={dealTable.sortKey}
+                    sortDir={dealTable.sortDir}
+                    onSortToggle={dealTable.toggleSort}
+                    searchPlaceholder="Search deals"
+                    emptyMessage="No deals for this organization yet."
+                    loading={deals.loading}
+                />
+            </section>
 
-      <section className="card" aria-label="Organization details">
-        <dl className="detail-grid">
-          <div>
-            <dt>Website</dt>
-            <dd>
-              {organization.website ? (
-                <a href={organization.website} target="_blank" rel="noreferrer">
-                  {organization.website}
-                </a>
-              ) : (
-                '—'
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>Industry</dt>
-            <dd>{organization.industry ?? '—'}</dd>
-          </div>
-          <div>
-            <dt>Notes</dt>
-            <dd>{organization.notes ?? '—'}</dd>
-          </div>
-        </dl>
-      </section>
+            <OrganizationForm
+                open={formOpen}
+                organization={organization}
+                onClose={() => setFormOpen(false)}
+                onSaved={() => {
+                    setFormOpen(false);
+                    toast.notify('success', 'Saved the organization.');
+                    org.reload();
+                }}
+            />
 
-      <section aria-labelledby="org-contacts-heading">
-        <div className="section-head">
-          <h2 id="org-contacts-heading">
-            Contacts ({formatNumber(orgContacts.length)})
-          </h2>
+            <ConfirmDialog
+                open={confirmingDelete}
+                title={`Delete ${organization.name}?`}
+                message={
+                    <p>
+                        Deleting this organization also deletes{' '}
+                        {formatNumber(orgContacts.length)}{' '}
+                        {orgContacts.length === 1 ? 'contact' : 'contacts'} and{' '}
+                        {formatNumber(orgDeals.length)}{' '}
+                        {orgDeals.length === 1 ? 'deal' : 'deals'}, and their
+                        activities. Deleted records can be restored from the
+                        recycle bin.
+                    </p>
+                }
+                onConfirm={confirmDelete}
+                onCancel={() => {
+                    setDeleteError(null);
+                    setConfirmingDelete(false);
+                }}
+            />
         </div>
-        <DataTable
-          rows={contactTable.visibleRows}
-          columns={contactColumns}
-          rowKey={(contact) => contact.id}
-          query={contactTable.query}
-          onQueryChange={contactTable.setQuery}
-          sortKey={contactTable.sortKey}
-          sortDir={contactTable.sortDir}
-          onSortToggle={contactTable.toggleSort}
-          searchPlaceholder="Search contacts"
-          emptyMessage="No contacts for this organization yet."
-          loading={contacts.loading}
-        />
-      </section>
-
-      <section aria-labelledby="org-deals-heading">
-        <div className="section-head">
-          <h2 id="org-deals-heading">
-            Deals ({formatNumber(orgDeals.length)})
-          </h2>
-        </div>
-        <DataTable
-          rows={dealTable.visibleRows}
-          columns={dealColumns}
-          rowKey={(deal) => deal.id}
-          query={dealTable.query}
-          onQueryChange={dealTable.setQuery}
-          sortKey={dealTable.sortKey}
-          sortDir={dealTable.sortDir}
-          onSortToggle={dealTable.toggleSort}
-          searchPlaceholder="Search deals"
-          emptyMessage="No deals for this organization yet."
-          loading={deals.loading}
-        />
-      </section>
-
-      <OrganizationForm
-        open={formOpen}
-        organization={organization}
-        onClose={() => setFormOpen(false)}
-        onSaved={() => {
-          setFormOpen(false);
-          toast.notify('success', 'Saved the organization.');
-          org.reload();
-        }}
-      />
-
-      <ConfirmDialog
-        open={confirmingDelete}
-        title={`Delete ${organization.name}?`}
-        message={
-          <p>
-            Deleting this organization also deletes {formatNumber(orgContacts.length)}{' '}
-            {orgContacts.length === 1 ? 'contact' : 'contacts'} and {formatNumber(orgDeals.length)}{' '}
-            {orgDeals.length === 1 ? 'deal' : 'deals'}, and their activities. Deleted records can be
-            restored from the recycle bin.
-          </p>
-        }
-        onConfirm={confirmDelete}
-        onCancel={() => {
-          setDeleteError(null);
-          setConfirmingDelete(false);
-        }}
-      />
-    </div>
-  );
+    );
 }

@@ -12,14 +12,21 @@ def _count(table):
 def _active_count(table):
     with engine.connect() as conn:
         return len(
-            conn.execute(table.select().where(table.c.deleted_at.is_(None))).mappings().all()
+            conn.execute(table.select().where(table.c.deleted_at.is_(None)))
+            .mappings()
+            .all()
         )
 
 
 def test_create_and_list_organization(client):
     resp = client.post(
         "/api/organizations",
-        json={"name": "Acme Corp", "website": "https://acme.example", "industry": "Technology", "notes": "x"},
+        json={
+            "name": "Acme Corp",
+            "website": "https://acme.example",
+            "industry": "Technology",
+            "notes": "x",
+        },
     )
     assert resp.status_code == 201
     body = resp.json()
@@ -65,7 +72,8 @@ def test_delete_organization_soft(client):
 def test_delete_organization_cascades_and_returns_affected(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Dana", "status": "lead"},
     ).json()
     deal = client.post(
         "/api/deals",
@@ -78,8 +86,14 @@ def test_delete_organization_cascades_and_returns_affected(client):
             "probability": 10,
         },
     ).json()
-    client.post("/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "hi"})
-    client.post("/api/activities", json={"deal_id": deal["id"], "type": "note", "description": "note"})
+    client.post(
+        "/api/activities",
+        json={"contact_id": contact["id"], "type": "call", "description": "hi"},
+    )
+    client.post(
+        "/api/activities",
+        json={"deal_id": deal["id"], "type": "note", "description": "note"},
+    )
 
     resp = client.delete(f"/api/organizations/{org['id']}")
     assert resp.status_code == 200

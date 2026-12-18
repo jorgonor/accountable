@@ -1,8 +1,5 @@
 """Dashboard aggregate tests: won revenue, open pipeline, funnel."""
 
-from backend.database import engine
-from backend import models
-
 
 def _open_pipeline(client):
     resp = client.get("/api/dashboard")
@@ -38,11 +35,23 @@ def test_open_pipeline_excludes_won_and_lost(client):
     # Open deals: included with value × probability / 100.
     client.post(
         "/api/deals",
-        json={"organization_id": org["id"], "name": "New deal", "stage": "new", "value_cents": 10000, "probability": 10},
+        json={
+            "organization_id": org["id"],
+            "name": "New deal",
+            "stage": "new",
+            "value_cents": 10000,
+            "probability": 10,
+        },
     )
     client.post(
         "/api/deals",
-        json={"organization_id": org["id"], "name": "Qualified deal", "stage": "qualified", "value_cents": 20000, "probability": 25},
+        json={
+            "organization_id": org["id"],
+            "name": "Qualified deal",
+            "stage": "qualified",
+            "value_cents": 20000,
+            "probability": 25,
+        },
     )
 
     data = _open_pipeline(client)
@@ -76,7 +85,9 @@ def test_won_revenue_by_month(client):
     )
 
     data = _open_pipeline(client)
-    months = {row["month"]: row["won_value_cents"] for row in data["won_revenue_by_month"]}
+    months = {
+        row["month"]: row["won_value_cents"] for row in data["won_revenue_by_month"]
+    }
     assert months.get("2026-01") == 10000
     assert months.get("2026-02") == 20000
 
@@ -85,11 +96,23 @@ def test_funnel_by_stage(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     client.post(
         "/api/deals",
-        json={"organization_id": org["id"], "name": "N", "stage": "new", "value_cents": 10000, "probability": 10},
+        json={
+            "organization_id": org["id"],
+            "name": "N",
+            "stage": "new",
+            "value_cents": 10000,
+            "probability": 10,
+        },
     )
     client.post(
         "/api/deals",
-        json={"organization_id": org["id"], "name": "Q", "stage": "qualified", "value_cents": 20000, "probability": 25},
+        json={
+            "organization_id": org["id"],
+            "name": "Q",
+            "stage": "qualified",
+            "value_cents": 20000,
+            "probability": 25,
+        },
     )
 
     data = _open_pipeline(client)

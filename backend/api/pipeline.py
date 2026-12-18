@@ -21,10 +21,14 @@ def get_pipeline():
     columns = []
     with engine.connect() as conn:
         for stage in _STAGES:
-            rows = conn.execute(
-                select(DEALS)
-                .where(DEALS.c.stage == stage, DEALS.c.deleted_at.is_(None))
-                .order_by(DEALS.c.position.asc(), DEALS.c.created_at.asc())
-            ).mappings().all()
+            rows = (
+                conn.execute(
+                    select(DEALS)
+                    .where(DEALS.c.stage == stage, DEALS.c.deleted_at.is_(None))
+                    .order_by(DEALS.c.position.asc(), DEALS.c.created_at.asc())
+                )
+                .mappings()
+                .all()
+            )
             columns.append({"stage": stage, "deals": [dict(row) for row in rows]})
     return {"columns": columns}

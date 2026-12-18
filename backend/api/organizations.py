@@ -65,17 +65,26 @@ def create_organization(payload: dict):
     }
     with engine.begin() as conn:
         result = conn.execute(TABLE.insert().values(**values))
-        org_id = result.inserted_primary_key[0]
+        pk = result.inserted_primary_key
+        if pk is None:
+            raise _not_found("Organization")
+        org_id = pk[0]
         row = conn.execute(select(TABLE).where(TABLE.c.id == org_id)).mappings().first()
+        if row is None:
+            raise _not_found("Organization")
     return dict(row)
 
 
 @router.get("/{org_id}")
 def get_organization(org_id: int):
     with engine.connect() as conn:
-        row = conn.execute(
-            select(TABLE).where(TABLE.c.id == org_id, TABLE.c.deleted_at.is_(None))
-        ).mappings().first()
+        row = (
+            conn.execute(
+                select(TABLE).where(TABLE.c.id == org_id, TABLE.c.deleted_at.is_(None))
+            )
+            .mappings()
+            .first()
+        )
     if row is None:
         raise _not_found("Organization")
     return dict(row)
@@ -103,6 +112,8 @@ def update_organization(org_id: int, payload: dict):
         if result.rowcount == 0:
             raise _not_found("Organization")
         row = conn.execute(select(TABLE).where(TABLE.c.id == org_id)).mappings().first()
+        if row is None:
+            raise _not_found("Organization")
     return dict(row)
 
 
@@ -113,9 +124,13 @@ def delete_organization(org_id: int):
     Returns the affected linked records so the frontend can confirm.
     """
     with engine.begin() as conn:
-        org = conn.execute(
-            select(TABLE).where(TABLE.c.id == org_id, TABLE.c.deleted_at.is_(None))
-        ).mappings().first()
+        org = (
+            conn.execute(
+                select(TABLE).where(TABLE.c.id == org_id, TABLE.c.deleted_at.is_(None))
+            )
+            .mappings()
+            .first()
+        )
         if org is None:
             raise _not_found("Organization")
 
@@ -123,39 +138,50 @@ def delete_organization(org_id: int):
 
         # Soft-delete the organization itself.
         conn.execute(
-            update(TABLE).where(TABLE.c.id == org_id).values(deleted_at=now, updated_at=now)
+            update(TABLE)
+            .where(TABLE.c.id == org_id)
+            .values(deleted_at=now, updated_at=now)
         )
 
         # Linked contacts (still active).
-        contacts = conn.execute(
-            select(models.contacts)
-            .where(
-                models.contacts.c.organization_id == org_id,
-                models.contacts.c.deleted_at.is_(None),
+        contacts = (
+            conn.execute(
+                select(models.contacts).where(
+                    models.contacts.c.organization_id == org_id,
+                    models.contacts.c.deleted_at.is_(None),
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         contact_ids = [c["id"] for c in contacts]
 
         # Linked deals (still active).
-        deals = conn.execute(
-            select(models.deals)
-            .where(
-                models.deals.c.organization_id == org_id,
-                models.deals.c.deleted_at.is_(None),
+        deals = (
+            conn.execute(
+                select(models.deals).where(
+                    models.deals.c.organization_id == org_id,
+                    models.deals.c.deleted_at.is_(None),
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         deal_ids = [d["id"] for d in deals]
 
         # Activities linked to those contacts.
         affected_activities = []
         if contact_ids:
-            rows = conn.execute(
-                select(models.activities)
-                .where(
-                    models.activities.c.contact_id.in_(contact_ids),
-                    models.activities.c.deleted_at.is_(None),
+            rows = (
+                conn.execute(
+                    select(models.activities).where(
+                        models.activities.c.contact_id.in_(contact_ids),
+                        models.activities.c.deleted_at.is_(None),
+                    )
                 )
-            ).mappings().all()
+                .mappings()
+                .all()
+            )
             affected_activities.extend(rows)
             conn.execute(
                 update(models.activities)
@@ -168,13 +194,16 @@ def delete_organization(org_id: int):
 
         # Activities linked to those deals.
         if deal_ids:
-            rows = conn.execute(
-                select(models.activities)
-                .where(
-                    models.activities.c.deal_id.in_(deal_ids),
-                    models.activities.c.deleted_at.is_(None),
+            rows = (
+                conn.execute(
+                    select(models.activities).where(
+                        models.activities.c.deal_id.in_(deal_ids),
+                        models.activities.c.deleted_at.is_(None),
+                    )
                 )
-            ).mappings().all()
+                .mappings()
+                .all()
+            )
             affected_activities.extend(rows)
             conn.execute(
                 update(models.activities)
@@ -189,7 +218,9 @@ def delete_organization(org_id: int):
         if deal_ids:
             conn.execute(
                 update(models.deals)
-                .where(models.deals.c.id.in_(deal_ids), models.deals.c.deleted_at.is_(None))
+                .where(
+                    models.deals.c.id.in_(deal_ids), models.deals.c.deleted_at.is_(None)
+                )
                 .values(deleted_at=now, updated_at=now)
             )
         if contact_ids:
@@ -204,6 +235,8 @@ def delete_organization(org_id: int):
 
         # Refresh the organization to reflect the soft-delete just applied.
         org = conn.execute(select(TABLE).where(TABLE.c.id == org_id)).mappings().first()
+        if org is None:
+            raise _not_found("Organization")
 
     return {
         "organization": dict(org),

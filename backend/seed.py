@@ -884,7 +884,9 @@ def _now():
     return datetime.datetime.now()
 
 
-def _repair_references(organizations: list, contacts: list, deals: list, activities: list) -> tuple:
+def _repair_references(
+    organizations: list, contacts: list, deals: list, activities: list
+) -> tuple:
     """Repair references cut off by the configured totals (see the module
     docstring). Ids in the pools are 1-based positions: ``organization_id`` k
     refers to the k-th seeded organization, ``contact_id`` k to the k-th
@@ -913,7 +915,9 @@ def _repair_references(organizations: list, contacts: list, deals: list, activit
             deal_id = None
         if contact_id is None and deal_id is None:
             continue  # the model requires exactly one of the two
-        kept_activities.append({**activity, "contact_id": contact_id, "deal_id": deal_id})
+        kept_activities.append(
+            {**activity, "contact_id": contact_id, "deal_id": deal_id}
+        )
     return contacts, deals, kept_activities
 
 
@@ -931,7 +935,9 @@ def seed() -> None:
     init_db()
     counts = _sample_data_counts()
     stage_probability = _stage_default_probability()
-    organizations = _ORGANIZATIONS[: _configured_count(counts, "organizations", _ORGANIZATIONS)]
+    organizations = _ORGANIZATIONS[
+        : _configured_count(counts, "organizations", _ORGANIZATIONS)
+    ]
     contacts = _CONTACTS[: _configured_count(counts, "contacts", _CONTACTS)]
     deals = [
         {**deal, "probability": stage_probability.get(deal["stage"], 0)}

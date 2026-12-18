@@ -12,17 +12,27 @@ def _count(table):
 def _active_count(table):
     with engine.connect() as conn:
         return len(
-            conn.execute(table.select().where(table.c.deleted_at.is_(None))).mappings().all()
+            conn.execute(table.select().where(table.c.deleted_at.is_(None)))
+            .mappings()
+            .all()
         )
 
 
 def test_create_activity_requires_exactly_one_of_contact_or_deal(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Dana", "status": "lead"},
     ).json()
     deal = client.post(
-        "/api/deals", json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 1000, "probability": 10}
+        "/api/deals",
+        json={
+            "organization_id": org["id"],
+            "name": "D",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+        },
     ).json()
 
     # Neither set -> error.
@@ -32,14 +42,21 @@ def test_create_activity_requires_exactly_one_of_contact_or_deal(client):
 
     # Both set -> error.
     resp = client.post(
-        "/api/activities", json={"contact_id": contact["id"], "deal_id": deal["id"], "type": "note", "description": "hi"}
+        "/api/activities",
+        json={
+            "contact_id": contact["id"],
+            "deal_id": deal["id"],
+            "type": "note",
+            "description": "hi",
+        },
     )
     assert resp.status_code == 400
     assert "fix" in resp.json()["detail"]
 
     # contact only -> ok.
     resp = client.post(
-        "/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "call"}
+        "/api/activities",
+        json={"contact_id": contact["id"], "type": "call", "description": "call"},
     )
     assert resp.status_code == 201
     assert resp.json()["contact_id"] == contact["id"]
@@ -47,7 +64,8 @@ def test_create_activity_requires_exactly_one_of_contact_or_deal(client):
 
     # deal only -> ok.
     resp = client.post(
-        "/api/activities", json={"deal_id": deal["id"], "type": "email", "description": "email"}
+        "/api/activities",
+        json={"deal_id": deal["id"], "type": "email", "description": "email"},
     )
     assert resp.status_code == 201
     assert resp.json()["deal_id"] == deal["id"]
@@ -57,13 +75,31 @@ def test_create_activity_requires_exactly_one_of_contact_or_deal(client):
 def test_list_activities_filter_by_contact_and_deal(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Dana", "status": "lead"},
     ).json()
     deal = client.post(
-        "/api/deals", json={"organization_id": org["id"], "name": "D", "stage": "new", "value_cents": 1000, "probability": 10}
+        "/api/deals",
+        json={
+            "organization_id": org["id"],
+            "name": "D",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+        },
     ).json()
-    client.post("/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "call for Dana"})
-    client.post("/api/activities", json={"deal_id": deal["id"], "type": "note", "description": "note for deal"})
+    client.post(
+        "/api/activities",
+        json={
+            "contact_id": contact["id"],
+            "type": "call",
+            "description": "call for Dana",
+        },
+    )
+    client.post(
+        "/api/activities",
+        json={"deal_id": deal["id"], "type": "note", "description": "note for deal"},
+    )
 
     resp = client.get(f"/api/activities?contact_id={contact['id']}")
     assert resp.status_code == 200
@@ -78,10 +114,23 @@ def test_list_activities_filter_by_contact_and_deal(client):
 
 def test_update_and_soft_delete_activity(client):
     contact = client.post(
-        "/api/contacts", json={"organization_id": client.post("/api/organizations", json={"name": "Acme"}).json()["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts",
+        json={
+            "organization_id": client.post(
+                "/api/organizations", json={"name": "Acme"}
+            ).json()["id"],
+            "name": "Dana",
+            "status": "lead",
+        },
     ).json()
     activity = client.post(
-        "/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "call", "done": False}
+        "/api/activities",
+        json={
+            "contact_id": contact["id"],
+            "type": "call",
+            "description": "call",
+            "done": False,
+        },
     ).json()
 
     resp = client.patch(f"/api/activities/{activity['id']}", json={"done": True})
@@ -97,10 +146,17 @@ def test_update_and_soft_delete_activity(client):
 def test_delete_already_soft_deleted_activity(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     contact = client.post(
-        "/api/contacts", json={"organization_id": org["id"], "name": "Dana", "status": "lead"}
+        "/api/contacts",
+        json={"organization_id": org["id"], "name": "Dana", "status": "lead"},
     ).json()
     activity = client.post(
-        "/api/activities", json={"contact_id": contact["id"], "type": "call", "description": "call", "done": False}
+        "/api/activities",
+        json={
+            "contact_id": contact["id"],
+            "type": "call",
+            "description": "call",
+            "done": False,
+        },
     ).json()
 
     client.delete(f"/api/activities/{activity['id']}")

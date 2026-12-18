@@ -75,7 +75,7 @@ def create_activity(payload: dict):
             status_code=400,
             detail={
                 "error": "An activity must relate to exactly one contact or deal",
-                "fix": "Provide either contact_id or deal_id, not both and not neither.",
+                "fix": "Provide either contact_id or deal_id, not both.",
             },
         )
 
@@ -111,17 +111,32 @@ def create_activity(payload: dict):
     }
     with engine.begin() as conn:
         result = conn.execute(TABLE.insert().values(**values))
-        activity_id = result.inserted_primary_key[0]
-        row = conn.execute(select(TABLE).where(TABLE.c.id == activity_id)).mappings().first()
+        pk = result.inserted_primary_key
+        if pk is None:
+            raise _not_found("Activity")
+        activity_id = pk[0]
+        row = (
+            conn.execute(select(TABLE).where(TABLE.c.id == activity_id))
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise _not_found("Activity")
     return dict(row)
 
 
 @router.get("/{activity_id}")
 def get_activity(activity_id: int):
     with engine.connect() as conn:
-        row = conn.execute(
-            select(TABLE).where(TABLE.c.id == activity_id, TABLE.c.deleted_at.is_(None))
-        ).mappings().first()
+        row = (
+            conn.execute(
+                select(TABLE).where(
+                    TABLE.c.id == activity_id, TABLE.c.deleted_at.is_(None)
+                )
+            )
+            .mappings()
+            .first()
+        )
     if row is None:
         raise _not_found("Activity")
     return dict(row)
@@ -162,7 +177,13 @@ def update_activity(activity_id: int, payload: dict):
         )
         if result.rowcount == 0:
             raise _not_found("Activity")
-        row = conn.execute(select(TABLE).where(TABLE.c.id == activity_id)).mappings().first()
+        row = (
+            conn.execute(select(TABLE).where(TABLE.c.id == activity_id))
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise _not_found("Activity")
     return dict(row)
 
 
@@ -170,14 +191,28 @@ def update_activity(activity_id: int, payload: dict):
 def delete_activity(activity_id: int):
     """Soft-delete an activity."""
     with engine.begin() as conn:
-        row = conn.execute(
-            select(TABLE).where(TABLE.c.id == activity_id, TABLE.c.deleted_at.is_(None))
-        ).mappings().first()
+        row = (
+            conn.execute(
+                select(TABLE).where(
+                    TABLE.c.id == activity_id, TABLE.c.deleted_at.is_(None)
+                )
+            )
+            .mappings()
+            .first()
+        )
         if row is None:
             raise _not_found("Activity")
         now = datetime.now()
         conn.execute(
-            update(TABLE).where(TABLE.c.id == activity_id).values(deleted_at=now, updated_at=now)
+            update(TABLE)
+            .where(TABLE.c.id == activity_id)
+            .values(deleted_at=now, updated_at=now)
         )
-        row = conn.execute(select(TABLE).where(TABLE.c.id == activity_id)).mappings().first()
+        row = (
+            conn.execute(select(TABLE).where(TABLE.c.id == activity_id))
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise _not_found("Activity")
     return {"activity": dict(row)}
