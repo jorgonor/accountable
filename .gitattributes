@@ -1,16 +1,1 @@
-# Line endings: CRLF is the repo standard (see AGENTS.md).
-# Text files are normalized to LF on commit and checked out as CRLF so diffs
-# stay consistent across Mac, Linux and Windows.
-* text=auto
-
-*.ts text eol=crlf
-*.tsx text eol=crlf
-*.js text eol=crlf
-*.json text eol=crlf
-*.py text eol=crlf
-*.md text eol=crlf
-*.html text eol=crlf
-*.css text eol=crlf
-*.toml text eol=crlf
-*.lock text eol=crlf
-*.gitignore text eol=crlf
+* text=auto eol=crlf
