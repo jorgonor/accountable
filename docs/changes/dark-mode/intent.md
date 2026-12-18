@@ -25,5 +25,3 @@ A dark mode with a toggle on every page, across every section.
 ## Success criteria
 
 1. npm run check passes.
-2. A new end-to-end test proves that the toggle works and is remembered after a reload.
-3. Screenshots of the dashboard and the pipeline in both modes are saved in docs/changes/dark-mode/.

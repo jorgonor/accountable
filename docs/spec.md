@@ -235,17 +235,19 @@ Load with `<link rel="preconnect">` to Google Fonts and `<link rel="preload as="
 - Information: Cerulean `#118AB2` (white text)
 - Highlight/alert: Raspberry `#EF476F` (white text)
 - Use Sea Green / Marigold / Coral for three side-by-side items; Cerulean fourth, Raspberry fifth.
+- Sea Green and Marigold are too bright for small text, so they are darkened for headings and body copy on light backgrounds.
 
 **Colors (dark mode, user-selectable via the header toggle, remembered in localStorage):**
-- Page background: `#04232E`; panels/cards: `#0A1620`; ink: Sea Mist `#CDD8DB`
-- Brand primaries keep their hue; dark text variants are lightened so they read on dark surfaces (Sea Green, Marigold, Coral, Cerulean, Raspberry).
+- Page background: `#04232E`; panels/cards: near-black `#0A1620` (brand: black panels and cards, separated from the page background); ink: Sea Mist `#CDD8DB`
+- Brand primaries keep their hue; their text variants are lightened so they read on dark surfaces (Sea Green, Marigold, Coral, Cerulean, Raspberry).
 - Muted `#8FA3AB`; lines `#2A414C`; charts, dialogs and messages follow the mode through CSS tokens.
+- Text in dark mode meets the same contrast rules as light mode.
 
 **Avoid:** borders on one edge of panels, single-line top page borders, over-used gradients.
 
 **Tone/copy:** Plain business English, short labels, no jargon, no exclamation marks, money always with currency, Title Case headings/buttons, numerals for counts, second person, specific button labels ("Save organization", not "Continue"), error messages include the fix, brand names wrapped `translate="no"`.
 
-**Chosen mockup:** `docs/mockups/mockup-2-color.html` (screenshot saved beside it as `mockup-2-color.png`). Chosen for its color-led metric cards — one brand color per key figure (Sea Green open pipeline, Marigold expected revenue, Coral won this month, Cerulean follow-ups due, Raspberry deals running late) — which makes the headline numbers scannable at a glance. The layout keeps the dashboard first, with the line chart (revenue won by month) and bar chart (funnel value by stage) side by side, a compact pipeline-at-a-glance visual, and the recent activity / follow-ups lists below. The pipeline board below it uses one column per stage with deal cards showing value, probability, and a late flag, plus board and column totals. Fonts, colors, surfaces, and tone follow the brand (Instrument Sans body/headings, Instrument Serif accent, JetBrains Mono numbers, light mode, `#F0F4F5` background, white rounded cards, no single-edge panel borders).
+**Chosen mockup:** `docs/mockups/mockup-2-color.html` (screenshot saved beside it as `mockup-2-color.png`). Chosen for its color-led metric cards — one brand color per key figure (Sea Green open pipeline, Marigold expected revenue, Coral won this month, Cerulean follow-ups due, Raspberry deals running late) — which makes the headline numbers scannable at a glance. The layout keeps the dashboard first, with the line chart (revenue won by month) and bar chart (funnel value by stage) side by side, a compact pipeline-at-a-glance visual, and the recent activity / follow-ups lists below. The pipeline board below it uses one column per stage with deal cards showing value, probability, and a late flag, plus board and column totals. Fonts, colors, surfaces, and tone follow the brand (Instrument Sans body/headings, Instrument Serif accent, JetBrains Mono numbers, both light and dark modes, `#F0F4F5` / `#04232E` background, white / near-black rounded cards, no single-edge panel borders).
 
 ### 2.7 Accessibility checklist (applied during implementation; reviewed against web-design-guidelines)
 
@@ -261,7 +263,7 @@ Load with `<link rel="preconnect">` to Google Fonts and `<link rel="preload as="
 - Text containers: truncate / line-clamp / break-words; flex children `min-w-0`; empty states handled.
 - URL reflects state (filters, sort, tabs); deep-link stateful UI.
 - `touch-action: manipulation`; `overscroll-behavior: contain` in modals.
-- `color-scheme: light`; `<meta name="theme-color">` matches background.
+- `color-scheme` follows the mode (`light` default, `dark` when chosen); `<meta name="theme-color">` matches the current background; the theme toggle is an icon-only button with an `aria-label`.
 - Dates/numbers via `Intl.*`; no hardcoded formats.
 
 ### 2.8 Testing
