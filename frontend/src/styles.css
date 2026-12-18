@@ -32,6 +32,23 @@
         'Liberation Mono', monospace;
 }
 
+html[data-theme='dark'] {
+    --bg: #04232e;
+    --ink: #cdd8db;
+    --muted: #8fa3ab;
+    --line: #2a414c;
+    --card: #0a1620;
+
+    /* Lightened brand text variants so they read on dark surfaces. */
+    --sea-dark: #6fe3c2;
+    --marigold-dark: #ffd966;
+    --coral-dark: #f9a887;
+    --cerulean-dark: #6fb4d4;
+    --raspberry-dark: #f77e9c;
+
+    color-scheme: dark;
+}
+
 * {
     box-sizing: border-box;
 }
@@ -1383,4 +1400,61 @@ td.actions-col {
     color: var(--muted);
     border-color: var(--line);
     background: var(--card);
+}
+
+/* Dark mode surface overrides — light mode values are unchanged. */
+html[data-theme='dark'] .search-input,
+html[data-theme='dark'] .field input,
+html[data-theme='dark'] .field select,
+html[data-theme='dark'] .field textarea {
+    background: var(--card);
+}
+
+html[data-theme='dark'] tbody tr:hover {
+    background: #1a2e3c;
+}
+
+html[data-theme='dark'] tbody tr.row-late {
+    background: #2a1a1e;
+}
+
+html[data-theme='dark'] tbody tr.row-late:hover {
+    background: #3a2a2e;
+}
+
+html[data-theme='dark'] .form-error {
+    background: #2a1a1e;
+}
+
+html[data-theme='dark'] .error-notice {
+    background: #2a1a1e;
+}
+
+html[data-theme='dark'] .modal-overlay {
+    background: rgba(0, 0, 0, 0.6);
+}
+
+html[data-theme='dark'] .pipeline-column-deals.pipeline-column-dragover {
+    background: #12232e;
+}
+
+html[data-theme='dark'] .pipeline-card-late {
+    background: #2a1a1e;
+}
+
+html[data-theme='dark'] .pipeline-card-late-flag {
+    background: #2a1a1e;
+}
+
+html[data-theme='dark'] .pipeline-next-stage {
+    background: #12232e;
+}
+
+html[data-theme='dark'] .pipeline-next-stage:hover:not(:disabled) {
+    background: #1a3340;
+    color: var(--cerulean);
+}
+
+html[data-theme='dark'] .pv-col {
+    background: #0e1a27;
 }

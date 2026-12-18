@@ -1,7 +1,9 @@
 // App shell: skip link, brand header, main navigation, main content.
+// Includes the theme toggle (light / dark, remembered in localStorage).
 
-import type { ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
+import { getTheme, toggleTheme, type Theme } from '../../lib/theme';
 
 const NAV_ITEMS: { to: string; label: string; end?: boolean }[] = [
     { to: '/', label: 'Dashboard', end: true },
@@ -13,6 +15,12 @@ const NAV_ITEMS: { to: string; label: string; end?: boolean }[] = [
 ];
 
 export function Layout({ children }: { children: ReactNode }) {
+    const [theme, setTheme] = React.useState<Theme>(getTheme);
+
+    function handleThemeToggle(): void {
+        setTheme(toggleTheme(theme));
+    }
+
     return (
         <>
             <a href="#main" className="skip-link">
@@ -36,6 +44,17 @@ export function Layout({ children }: { children: ReactNode }) {
                         ))}
                     </ul>
                 </nav>
+                <button
+                    className="icon-button"
+                    aria-label={
+                        theme === 'light'
+                            ? 'Switch to dark mode'
+                            : 'Switch to light mode'
+                    }
+                    onClick={handleThemeToggle}
+                >
+                    {theme === 'light' ? '🌙' : '☀️'}
+                </button>
             </header>
             <main id="main" tabIndex={-1}>
                 {children}

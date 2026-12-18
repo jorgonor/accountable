@@ -137,7 +137,7 @@ export function LineChart({ data, height = 220 }: LineChartProps) {
                         cx={xFor(i)}
                         cy={yFor(d.won_value_cents)}
                         r="5"
-                        fill="#073B4C"
+                        fill="var(--ink)"
                     />
                 ))}
                 {/* Y axis labels. */}
@@ -150,7 +150,7 @@ export function LineChart({ data, height = 220 }: LineChartProps) {
                             y={y + 4}
                             fontFamily="var(--font-mono)"
                             fontSize="10"
-                            fill="#5C7078"
+                            fill="var(--muted)"
                             textAnchor="end"
                         >
                             {formatCurrency(value)}
@@ -163,7 +163,7 @@ export function LineChart({ data, height = 220 }: LineChartProps) {
                     y1={padding.top + plotHeight}
                     x2={viewBoxWidth - padding.right}
                     y2={padding.top + plotHeight}
-                    stroke="#D7E2E5"
+                    stroke="var(--line)"
                     strokeWidth="1"
                 />
                 {/* X axis labels. */}
@@ -174,7 +174,7 @@ export function LineChart({ data, height = 220 }: LineChartProps) {
                         y={padding.top + plotHeight + 20}
                         fontFamily="var(--font-mono)"
                         fontSize="10"
-                        fill="#5C7078"
+                        fill="var(--muted)"
                         textAnchor="middle"
                     >
                         {monthLabel(d.month)}

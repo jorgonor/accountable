@@ -96,7 +96,7 @@ export function BarChart({ funnel, height = 220 }: BarChartProps) {
                             y={y + 4}
                             fontFamily="var(--font-mono)"
                             fontSize="10"
-                            fill="#5C7078"
+                            fill="var(--muted)"
                             textAnchor="end"
                         >
                             {formatCurrency(value)}
@@ -109,7 +109,7 @@ export function BarChart({ funnel, height = 220 }: BarChartProps) {
                     y1={padding.top + plotHeight}
                     x2={viewBoxWidth - padding.right}
                     y2={padding.top + plotHeight}
-                    stroke="#D7E2E5"
+                    stroke="var(--line)"
                     strokeWidth="1"
                 />
                 {/* Bars and stage labels. */}
@@ -133,7 +133,7 @@ export function BarChart({ funnel, height = 220 }: BarChartProps) {
                                     y={y - 6}
                                     fontFamily="var(--font-mono)"
                                     fontSize="10"
-                                    fill="#5C7078"
+                                    fill="var(--muted)"
                                     textAnchor="middle"
                                 >
                                     {formatCurrency(value)}
@@ -144,7 +144,7 @@ export function BarChart({ funnel, height = 220 }: BarChartProps) {
                                 y={padding.top + plotHeight + 20}
                                 fontFamily="var(--font-mono)"
                                 fontSize="10"
-                                fill="#5C7078"
+                                fill="var(--muted)"
                                 textAnchor="middle"
                             >
                                 {stage.charAt(0).toUpperCase() + stage.slice(1)}

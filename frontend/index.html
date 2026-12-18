@@ -27,6 +27,22 @@
     </head>
     <body>
         <div id="root"></div>
+        <!-- Apply the saved theme before React mounts so there is no flash
+             of light mode on reload. -->
+        <script>
+            (function () {
+                var saved = localStorage.getItem('accountable-theme');
+                var theme = saved === 'dark' ? 'dark' : 'light';
+                document.documentElement.dataset.theme = theme;
+                var meta = document.querySelector('meta[name="theme-color"]');
+                if (meta) {
+                    meta.setAttribute(
+                        'content',
+                        theme === 'dark' ? '#04232E' : '#F0F4F5',
+                    );
+                }
+            })();
+        </script>
         <script type="module" src="/src/main.tsx"></script>
     </body>
 </html>
