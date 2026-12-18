@@ -14,6 +14,10 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 
 Update `docs/STATUS.md` when you finish a piece of work.
 
+## Python
+
+For python use `uv run python3`
+
 ## Testing
 
 Run all unit and end-to-end tests:
