@@ -1,6 +1,6 @@
 # Plan: dark mode
 
-Implements the intent in docs/changes/dark-mode/intent.md, decided by interview (this plan).
+Implements docs/changes/dark-mode/intent.md. Light mode stays the default; the app remembers the choice in localStorage; no new unit or end-to-end tests (per decision, this feature is not key and the suite is already large). Proof is `npm run check` plus manual verification.
 
 ## Decisions (from interview)
 
@@ -24,44 +24,44 @@ Light values stay as today. Dark block keyed on `html[data-theme="dark"]`:
 --line: #2A414C;
 --card: #0A1620;      /* near-black cards, distinct from page bg */
 
-/* Brand primaries keep their hue; the "-dark" text variants are lightened
-   so they read on dark surfaces (BRAND.md: lighten brand colors on dark). */
---sea-dark: #5FD9A8;
---marigold-dark: #FFD17A;
---coral-dark: #F2AE8E;
---cerulean-dark: #5FAFCC;
---raspberry-dark: #F07692;
-```
-
-The primaries (`--sea`, `--marigold`, `--coral`, `--cerulean`, `--raspberry`) and fonts/radius stay shared.
-
 ## Files that change
 
-- `frontend/src/styles.css` — add `[data-theme="dark"]` token override block + dark variants for every surface that currently hardcodes light colors (row hover, row-late, search input bg, form input bg, modal overlay, toasts, pipeline column header/dragover, empty states, chip borders, link/button text, metric/delta colors, timeline done text, followup overdue bg, badges where needed).
-- `frontend/src/components/layout/Layout.tsx` — add the theme toggle button at the top right of the app header.
-- `frontend/src/main.tsx` or a small theme module — read `localStorage`, set `data-theme` on `<html>`, expose a setter the toggle calls; write back to `localStorage` on change.
-- `frontend/index.html` — inline script that applies the saved theme before React hydrates; switch `color-scheme` / `theme-color` meta.
-- `frontend/src/components/charts/LineChart.tsx` — dark overrides for dots (`--ink`), axis labels (`--muted`), baseline (`--line`); keep brand stroke/gradient.
-- `frontend/src/components/charts/BarChart.tsx` — dark overrides for axis labels (`--muted`) and baseline (`--line`).
-- `frontend/src/components/charts/PipelineVisual.tsx` — dark override for `pv-col` background (`#f4f8f9` → dark surface).
-- `docs/spec.md` — §1.2 Brand row: light + dark mode, choice remembered; §2.6 Colors: add dark mode token section; §2.9 Future: remove dark mode from out-of-scope.
+- `frontend/src/styles.css` — add a `[data-theme="dark"]` token override block plus dark variants for every surface that currently hardcodes light colors (row hover, row-late highlight, search input background, form input background, modal overlay, toasts, pipeline column header/dragover, empty states, chip borders, link/button text, metric/delta colors, timeline done text, follow-up overdue background, badges where needed). Light-mode token values are unchanged.
+- `frontend/src/lib/theme.ts` (new) — theme module: reads `localStorage` key `accountable-theme` (`light` | `dark`, default `light`), sets `data-theme` on `<html>`, exposes a setter the toggle calls, writes the choice back to `localStorage` on change. No `prefers-color-scheme` following.
+- `frontend/src/components/layout/Layout.tsx` — add the icon-only sun/moon theme toggle at the top right of the app header, with `aria-label` ("Switch to dark mode" / "Switch to light mode"), on every page.
+- `frontend/index.html` — inline script that applies the saved theme before React mounts (no flash of light mode on reload); switch `color-scheme` and `<meta name="theme-color">` with the mode.
+- `frontend/src/components/charts/LineChart.tsx` — dark-mode overrides for dots (`--ink`), axis labels (`--muted`), baseline (`--line`); brand stroke/gradient keep their hue.
+- `frontend/src/components/charts/BarChart.tsx` — dark-mode overrides for axis labels (`--muted`) and baseline (`--line`).
+- `frontend/src/components/charts/PipelineVisual.tsx` — dark-mode override for `pv-col` background (`#f4f8f9` → dark surface).
+- `docs/spec.md` — already updated: Brand row says light mode is the default with a remembered toggle; §2.6 has light and dark color subsections; §2.7 `color-scheme` follows the mode; dark mode removed from the future/out-of-scope list.
 
-## Work phases
+## Order of work
 
-1. Token block + dark variants in styles.css; verify light mode unchanged visually.
-2. Theme state module + `data-theme` application (inline script in index.html + React setter), toggle button in Layout.
-3. Chart dark-mode overrides.
-4. spec.md updates.
-5. `npm run check` (lint, type-check, secrets, formatting, unit tests — no e2e change) and a manual click-through of dashboard + pipeline in both modes, reload persistence checked.
+Phase 1 — Tokens (light mode unchanged)
+- Add the `[data-theme="dark"]` token block to styles.css with dark values per BRAND.md/spec.md (page bg `#04232E`, cards `#0A1620`, ink `#CDD8DB`, muted `#8FA3AB`, lines `#2A414C`, lightened brand text variants).
+- Add dark variants for every surface that currently hardcodes a light color.
+- Verify light mode is visually identical.
 
-## Risks and decisions
+Phase 2 — Theme state and toggle
+- Create `frontend/src/lib/theme.ts`: read `localStorage`, apply `data-theme` to `<html>`, expose setter, persist changes.
+- Add inline script in `frontend/index.html` to apply the saved theme before React mounts; switch `color-scheme` / `theme-color` meta.
+- Add the icon-only toggle button to the top right of `Layout.tsx` app header with `aria-label`.
 
-- Flash of light theme on reload: mitigated by inline script in index.html running before React mounts.
-- Contrast in dark mode: keep ink `#CDD8DB` on `#04232E` (≈ 11:1) and brand text variants lightened per BRAND.md; meets spec contrast rules.
-- "Colors stay in one place": every color used by a component must reference a CSS token, no new scattered hex overrides.
-- Light mode must look exactly as today apart from the toggle: token values for light are unchanged; dark block only activates with `data-theme="dark"`.
+Phase 3 — Charts follow the mode
+- Add dark overrides in LineChart.tsx, BarChart.tsx, PipelineVisual.tsx so SVG elements read in both modes.
+
+Phase 4 — Verification (no new tests)
+- Run `npm run check` (lint, `tsc --noEmit`, secrets, prettier, existing Vitest suites).
+- Manual click-through: toggle switches every page to dark and back, choice remembered after a reload, charts/pipeline/modals/toasts follow the mode, light mode unchanged apart from the toggle.
+
+## Risks
+
+- Flash of light theme on reload — mitigated by the inline script in index.html running before React mounts.
+- Contrast in dark mode — ink `#CDD8DB` on `#04232E` is ≈ 11:1; brand text variants are lightened per BRAND.md so they read on dark surfaces; meets the same contrast rules as spec.md.
+- Colors stay in one place — every color used by a component references a CSS token; no scattered hex overrides are introduced.
+- Light mode must look exactly as today apart from the toggle — light token values are unchanged; the dark block only activates with `data-theme="dark"`.
 
 ## Proof
 
-- `npm run check` passes (lint, tsc, secrets, prettier, Vitest).
-- Manual: toggle switches every page to dark and back, choice remembered after reload, charts/pipeline/modals/toasts follow the mode, light mode unchanged.
+- `npm run check` passes (lint, `tsc --noEmit`, secrets, prettier, existing Vitest unit tests). No new unit or end-to-end tests are added for this change.
+- Manual verification: toggle works on every page, choice is remembered after a reload, charts/pipeline/modals/toasts follow the mode, light mode is unchanged apart from the toggle.
