@@ -28,7 +28,7 @@ Light values stay as today. Dark block keyed on `html[data-theme="dark"]`:
 
 - `frontend/src/styles.css` — add a `[data-theme="dark"]` token override block plus dark variants for every surface that currently hardcodes light colors (row hover, row-late highlight, search input background, form input background, modal overlay, toasts, pipeline column header/dragover, empty states, chip borders, link/button text, metric/delta colors, timeline done text, follow-up overdue background, badges where needed). Light-mode token values are unchanged.
 - `frontend/src/lib/theme.ts` (new) — theme module: reads `localStorage` key `accountable-theme` (`light` | `dark`, default `light`), sets `data-theme` on `<html>`, exposes a setter the toggle calls, writes the choice back to `localStorage` on change. No `prefers-color-scheme` following.
-- `frontend/src/components/layout/Layout.tsx` — add the icon-only sun/moon theme toggle at the top right of the app header, with `aria-label` ("Switch to dark mode" / "Switch to light mode"), on every page.
+- `frontend/src/components/layout/Layout.tsx` — add the icon-only theme toggle at the top right of the app header featuring clean SVG sun/moon icons, with `aria-label` ("Switch to dark mode" / "Switch to light mode"), on every page.
 - `frontend/index.html` — inline script that applies the saved theme before React mounts (no flash of light mode on reload); switch `color-scheme` and `<meta name="theme-color">` with the mode.
 - `frontend/src/components/charts/LineChart.tsx` — dark-mode overrides for dots (`--ink`), axis labels (`--muted`), baseline (`--line`); brand stroke/gradient keep their hue.
 - `frontend/src/components/charts/BarChart.tsx` — dark-mode overrides for axis labels (`--muted`) and baseline (`--line`).

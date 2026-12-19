@@ -1403,6 +1403,11 @@ td.actions-col {
 }
 
 /* Dark mode surface overrides — light mode values are unchanged. */
+html[data-theme='dark'] .nav-list a.active {
+    background: var(--sea-dark);
+    color: #04232e;
+}
+
 html[data-theme='dark'] .search-input,
 html[data-theme='dark'] .field input,
 html[data-theme='dark'] .field select,
