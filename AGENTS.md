@@ -14,6 +14,8 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 
 Update `docs/STATUS.md` when you finish a piece of work.
 
+- Ideas for later are always added at the bottom of `docs/STATUS.md`.
+
 ## Python
 
 For python use `uv run python3`
