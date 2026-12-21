@@ -10,7 +10,12 @@ Part of the Accountable spec. The index is in `docs/spec.md`.
 - `/pipeline`
 - `/recycle-bin`
 
-**Shared:** search box on every table, sortable headings, add button, edit/delete row actions, delete confirmation dialog stating linked-record impact.
+**Shared Header & Navigation:**
+- Top bar includes navigation links, a **global search box** finding any organization, contact, or deal instantly, and a **user menu** under the user's initials (holding theme selection: Light, Dark, System, and Sign out).
+- Signed-out state displays the Supabase sign-in screen.
+
+**Shared Table & CRUD:**
+- Search box on every table, sortable headings, add button, edit/delete row actions, delete confirmation dialog stating linked-record impact. Every record displays creator attribution.
 
 **Charts:** line chart (won revenue by month), bar chart (open pipeline expected revenue and/or funnel by stage), pipeline visual. At least a line chart, a bar chart, and a pipeline visual on the dashboard.
 

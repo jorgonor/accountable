@@ -2,24 +2,25 @@
 
 Part of the Accountable spec. The index is in `docs/spec.md`.
 
-Endpoints (all JSON; list endpoints support `?search=`, `?sort=`, `?status=` where applicable):
+Endpoints (all JSON; authentication required via Supabase JWT or test auth; list endpoints support `?search=`, `?sort=`, `?status=` where applicable):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/organizations` | List organizations |
-| POST | `/api/organizations` | Create |
+| GET | `/api/organizations` | List organizations (supports `?search=`) |
+| POST | `/api/organizations` | Create (records user attribution) |
 | GET | `/api/organizations/{id}` | Get one |
-| PATCH | `/api/organizations/{id}` | Update |
+| PATCH | `/api/organizations/{id}` | Update (records user attribution) |
 | DELETE | `/api/organizations/{id}` | Soft-delete + cascade to contacts/deals/activities |
-| GET | `/api/contacts` | List (supports `?status=`) |
-| POST | `/api/contacts` | Create |
-| GET/PATCH/DELETE | `/api/contacts/{id}` | CRUD (soft-delete) |
-| GET | `/api/deals` | List |
-| POST | `/api/deals` | Create |
-| GET/PATCH/DELETE | `/api/deals/{id}` | CRUD (soft-delete) |
-| GET | `/api/activities` | List (optionally `?contact_id=` / `?deal_id=`) |
-| POST | `/api/activities` | Create |
-| GET/PATCH/DELETE | `/api/activities/{id}` | CRUD (soft-delete) |
+| GET | `/api/contacts` | List (supports `?status=`, `?search=`) |
+| POST | `/api/contacts` | Create (records user attribution) |
+| GET/PATCH/DELETE | `/api/contacts/{id}` | CRUD (soft-delete, attribution) |
+| GET | `/api/deals` | List (supports `?search=`) |
+| POST | `/api/deals` | Create (records user attribution) |
+| GET/PATCH/DELETE | `/api/deals/{id}` | CRUD (soft-delete, attribution) |
+| GET | `/api/activities` | List (optionally `?contact_id=` / `?deal_id=` / `?search=`) |
+| POST | `/api/activities` | Create (records user attribution) |
+| GET/PATCH/DELETE | `/api/activities/{id}` | CRUD (soft-delete, attribution) |
+| GET | `/api/search` | Global search across organizations, contacts, and deals (`?q=`) |
 | GET | `/api/dashboard` | Aggregates: won revenue by month, open pipeline expected revenue, funnel by stage, recent activity, upcoming/overdue follow-ups |
 | GET | `/api/pipeline` | Deals grouped by stage with positions (board payload) |
 | GET | `/api/recycle-bin` | Soft-deleted records |
