@@ -4,7 +4,8 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 
 ## Where to find things
 
-- `docs/spec.md`: what Accountable is today — read this first.
+- `docs/spec.md`: what Accountable is today — read this first. It is a short summary of the whole product, with an index of the area files.
+- `docs/specs/<area>.md`: the detail for one product area. Read only the area files the current change touches, and keep the files a change affects up to date in the same change.
 - `docs/changes/<branch name>/intent.md` and `docs/changes/<branch name>/plan.md`: each change's intent and plan — only the current change's folder gets read.
 - `docs/TECH_STACK.md`: the stack
 - `docs/BRAND.md`: the look, for UI work

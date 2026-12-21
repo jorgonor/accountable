@@ -1,0 +1,21 @@
+# Frontend
+
+Part of the Accountable spec. The index is in `docs/spec.md`.
+
+**Pages:**
+- `/` Dashboard
+- `/organizations` (+ `/organizations/:id`)
+- `/contacts` (+ `/contacts/:id`)
+- `/deals` (+ `/deals/:id`)
+- `/pipeline`
+- `/recycle-bin`
+
+**Shared:** search box on every table, sortable headings, add button, edit/delete row actions, delete confirmation dialog stating linked-record impact.
+
+**Charts:** line chart (won revenue by month), bar chart (open pipeline expected revenue and/or funnel by stage), pipeline visual. At least a line chart, a bar chart, and a pipeline visual on the dashboard.
+
+**Drag-and-drop:** cards draggable between and within columns; drop index persisted as `position`; reindex on every drop; visual feedback on hover/drag; keyboard alternative for reordering (tap/click fallback since DnD is essential to the board).
+
+**State:** filters, sort, expanded panels reflected in URL query params. Optimistic UI where appropriate; loading and error states; empty states that don't render broken UI.
+
+**Formatting:** money with currency via `Intl.NumberFormat`; dates via `Intl.DateTimeFormat`; numerals for counts; tabular numbers for number columns; curly quotes and `…` ellipsis per brand/typography rules.

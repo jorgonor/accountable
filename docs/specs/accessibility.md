@@ -1,0 +1,18 @@
+# Accessibility checklist (applied during implementation; reviewed against web-design-guidelines)
+
+Part of the Accountable spec. The index is in `docs/spec.md`.
+
+- Icon-only buttons: `aria-label`. Decorative icons: `aria-hidden="true"`.
+- Form controls: `<label>` or `aria-label`; labels clickable; correct `type`/`inputmode`; `autocomplete` and meaningful `name`; no paste blocking; `spellCheck={false}` on emails.
+- Actions use `<button>`; navigation uses `<a>`; no `<div onClick>`.
+- Images: `alt` (or `alt=""` decorative), explicit `width`/`height`, `loading="lazy"` below fold.
+- Async updates (toasts, validation): `aria-live="polite"`.
+- Semantic HTML first; headings `<h1>`–`<h6>` hierarchical; skip link to main content; `scroll-margin-top` on heading anchors.
+- Focus: visible `focus-visible` rings, never `outline-none` without replacement; `:focus-within` for compound controls; sticky overlays must not cover focused element.
+- Destructive actions: confirmation dialog, never immediate.
+- Animations: honor `prefers-reduced-motion`; animate `transform`/`opacity` only; no `transition: all`.
+- Text containers: truncate / line-clamp / break-words; flex children `min-w-0`; empty states handled.
+- URL reflects state (filters, sort, tabs); deep-link stateful UI.
+- `touch-action: manipulation`; `overscroll-behavior: contain` in modals.
+- `color-scheme` follows the mode (`light` default, `dark` when chosen); `<meta name="theme-color">` matches the current background; the theme toggle is an icon-only button with an `aria-label`.
+- Dates/numbers via `Intl.*`; no hardcoded formats.
