@@ -45,6 +45,10 @@
           "npx",
           "@playwright/mcp@latest"
         ]
+      },
+      "supabase": {
+        "type": "remote",
+        "url": "https://mcp.supabase.com/mcp?project_ref=fgyzshfhlqelkwjtxajn&read_only=true"
       }
     }
   }
