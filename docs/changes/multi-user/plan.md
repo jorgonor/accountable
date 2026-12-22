@@ -1,61 +1,82 @@
 # Plan: sign-in, search and a user menu
 
-Implements `docs/changes/multi-user/intent.md`. Adds Supabase Auth sign-in, user attribution via a local `users` table, global search across organizations/contacts/deals in the top bar, a user menu under initials (theme switcher including Light, Dark, System, and Sign out), and Render deployment configuration. Tests continue using SQLite and run offline without Supabase secrets.
+This plan outlines the implementation of multi-user authentication via Supabase Auth, user attribution across all records, global search, a user menu with theme selection (Light, Dark, System), and Render deployment.
 
-## Decisions (from intent and discussion)
+## Files that change
 
-- **Auth & Users**:
-  - Backend has a `users` table (`id` INTEGER PRIMARY KEY AUTOINCREMENT / SERIAL, `email` TEXT UNIQUE, `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP, `updated_at` TIMESTAMP).
-  - When requests hit backend endpoints with a valid Supabase Auth Bearer token, the backend extracts the user's email from the JWT claims, finds or auto-creates the user in the local `users` table (recording `created_at` on first appearance), and associates `created_by` / `updated_by` (integer user IDs) on organizations, contacts, deals, and activities.
-  - Signed-out state shows a professional Sign In screen (email & password using Supabase JS client with publishable key). Every API route returns 401 Unauthorized if unauthenticated.
-  - In tests (pytest and Playwright E2E), auth is bypassed or mocked using a dedicated test middleware/fixture operating solely on SQLite, so tests never touch Supabase or require secrets.
-- **Search**:
-  - Search box in the top header bar searches organizations (by name), contacts (by name or email), and deals (by name).
-  - Case-insensitive search using SQLAlchemy `ilike` (or `lower() LIKE lower()`) working identically on SQLite and Postgres.
-- **User Menu & Theme**:
-  - Menu under user initials (e.g. "AB" or email initials) in the top right.
-  - Holds Theme selection (Light, Dark, System) and Sign out.
-  - "System" follows the device's setting (`prefers-color-scheme`).
-- **Deployment**:
-  - `render.yaml` describes the service for Render's free plan (FastAPI serving built frontend and API, migrations on start, environment variables configured in Render).
-- **Dependencies**:
-  - No new external Python or Node dependencies unless justified (use Supabase JS client `@supabase/supabase-js` which is standard or already available / lightweight; Python uses python-jose or PyJWT / Supabase Python client if needed, or verifies JWT tokens directly).
+To enable parallel development without file conflicts, files are grouped by distinct parts:
 
-## Files that change / are created
+### Part 1: Backend Database & Authentication
+- `backend/database.py` — adding `users` table and attribution columns (`created_by_id`, `updated_by_id`) to core tables.
+- `backend/models.py` — defining SQLAlchemy schemas for users and attribution.
+- `backend/main.py` — adding Supabase JWT verification middleware / dependency and local test auth fallback.
+- `backend/seed.py` — updating seed script to attribute sample data to default seed user(s).
+- `backend/api/organizations.py`, `backend/api/contacts.py`, `backend/api/deals.py`, `backend/api/activities.py`, `backend/api/recycle_bin.py`, `backend/api/pipeline.py`, `backend/api/dashboard.py` — recording and filtering by user attribution, adding global search support.
+- `backend/tests/**/*.py` — updating pytest tests for attribution and test auth.
 
-### Backend (`backend/`)
-- `backend/app/models.py` — add `users` table schema, add `created_by` and `updated_by` foreign key columns to `organizations`, `contacts`, `deals`, and `activities`.
-- `backend/app/database.py` / seed scripts — seed initial default user(s) for sample data and tests.
-- `backend/app/auth.py` (new) — FastAPI dependency / middleware to verify Supabase JWT token (or bypass in test mode), lookup/create local user, and provide current user context.
-- `backend/app/routers/` — update CRUD endpoints to record `created_by` on create and `updated_by` on update. Add search endpoint or support `?q=` / search parameter on global search or list endpoints.
-- `backend/tests/` — update tests to work with user attribution and test auth mode.
+### Part 2: Frontend API & Sign-In UI
+- `frontend/src/lib/api.ts` — attaching Supabase/test auth Bearer tokens to API requests and handling 401 unauthenticated states.
+- `frontend/src/types.ts` — adding user and attribution types.
+- `frontend/src/App.tsx` — handling sign-in state, showing sign-in screen when unauthenticated.
+- `frontend/src/components/forms/*.tsx` — updating forms to reflect user attribution where applicable.
 
-### Frontend (`frontend/`)
-- `frontend/src/lib/supabase.ts` (new) — Supabase client setup using publishable key from `import.meta.env.VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
-- `frontend/src/components/auth/SignInModal.tsx` or `SignInScreen.tsx` (new) — Sign-in screen shown when not authenticated.
-- `frontend/src/components/layout/Layout.tsx` — add top bar search box, user menu dropdown under initials (Theme: Light / Dark / System, and Sign out).
-- `frontend/src/components/layout/UserMenu.tsx` (new) — dropdown menu for initials.
-- `frontend/src/components/layout/SearchBar.tsx` (new) — global search input in top bar with instant search results (organizations, contacts, deals).
-- `frontend/src/api/client.ts` — attach Supabase access token (Bearer token) to API requests.
+### Part 3: Global Search
+- `frontend/src/components/layout/Layout.tsx` (or search component) — top bar global search input for organizations, contacts, and deals.
+- `frontend/src/lib/api.ts` — client method for global search query (`/api/search` or parameterized list queries).
 
-### Root & Deployment
-- `render.yaml` (new) — Render service definition.
-- `docs/spec.md` — update spec to reflect multi-user, sign-in, search, and user menu.
+### Part 4: User Menu & Theme
+- `frontend/src/components/layout/Layout.tsx` — user initials dropdown menu.
+- `frontend/src/lib/theme.ts` — supporting Light, Dark, and System (device preference) themes.
+
+### Part 5: Deployment & E2E Tests
+- `render.yaml` — Render web service deployment configuration.
+- `e2e/helpers/app.ts`, `e2e/helpers/fixtures.ts` — test auth helpers for Playwright.
+- `e2e/tests/**/*.spec.ts` — updating E2E test suites for multi-user sign-in and search.
+
+---
 
 ## Order of work
 
-1. **Database schema & Seed**: Add `users` table and `created_by` / `updated_by` columns across tables. Update seed script.
-2. **Backend Authentication & Search**: Implement token verification, local user mapping, test auth bypass, and case-insensitive global search.
-3. **Frontend Auth & API Client**: Add Supabase client, sign-in screen, API token header injection, and test mode support.
-4. **Top Bar Search & User Menu**: Add search input with results dropdown in header, and user menu under initials with Theme (Light, Dark, System) and Sign out.
-5. **Render Config & Docs**: Add `render.yaml` and update `docs/spec.md`.
-6. **Testing & Verification**: Run `npm run check` and ensure all unit tests, pytest suites, and Playwright E2E tests pass successfully.
+The work is organized in phases:
+
+### Phase 1: Sign-in and the database
+1. Update `backend/database.py` and `backend/models.py` to create the `users` table and add `created_by_id` and `updated_by_id` foreign keys to organizations, contacts, deals, and activities.
+2. Implement Supabase JWT token verification in `backend/main.py` with a test auth fallback for offline/test environments.
+3. Update `backend/seed.py` to populate initial users and attribute seeded records.
+4. Update backend API routers and run pytest suite to verify database models, authentication, and attribution logic.
+
+### Phase 2: Frontend authentication & sign-in integration
+1. Update `frontend/src/lib/api.ts` to include authentication headers and handle unauthorized responses.
+2. Implement the sign-in screen and session management in `frontend/src/App.tsx`.
+3. Verify record forms and list views display user attribution properly.
+
+### Phase 3: Global search
+1. Implement global search support in backend API routes (`/api/search` or search query params) across organizations, contacts, and deals.
+2. Add the top bar search component in `frontend/src/components/layout/Layout.tsx` with instant results navigation and case-insensitive matching.
+
+### Phase 4: User menu & theme
+1. Build the user initials dropdown menu in the top bar (`frontend/src/components/layout/Layout.tsx`) with sign-out functionality.
+2. Implement theme switching in `frontend/src/lib/theme.ts` supporting Light, Dark, and System (following device settings).
+
+### Phase 5: Deployment & E2E tests
+1. Create `render.yaml` for Render deployment (FastAPI serving frontend + API, migration on start).
+2. Update Playwright E2E tests and helpers (`e2e/`) to use the test auth mechanism.
+3. Run `npm test` and `npm run check` to ensure all unit and E2E suites pass successfully.
+
+---
+
+## Risks
+
+1. **JWT Verification Mismatch**: Discrepancies between Supabase JWT verification in production and the local test auth mock in tests. *Mitigation:* Clear conditional environment checks (`TESTING` or test DB flag) ensuring robust local fallback.
+2. **Database Migration Safety**: Schema modifications to production or test SQLite/Postgres databases. *Mitigation:* Ensure safe SQLAlchemy column additions and automated migration handling on startup.
+3. **Cross-Database Search Compatibility**: SQL query syntax differences between SQLite and Postgres for case-insensitive search (`ILIKE` vs `LIKE`). *Mitigation:* Use SQLAlchemy case-insensitive filters compatible with both engines.
+4. **System Theme Syncing**: Handling OS-level `prefers-color-scheme` changes dynamically while respecting user manual overrides in localStorage. *Mitigation:* Listen to media query change events when "System" is selected.
+
+---
 
 ## Proof
 
-- `npm run check` passes completely (lint, type-check, formatting, pytest, Vitest, Playwright E2E) without touching Supabase or needing secrets.
-- Signed-out state shows sign-in screen and blocks API routes. Signed-in state works seamlessly.
-- Records show who added them.
-- Search finds organizations, contacts, and deals case-insensitively.
-- Theme menu supports Light, Dark, and System (following device setting), remembering preference.
-- `render.yaml` correctly configured.
+The changes are validated by running:
+- **Backend Unit Tests (`pytest`)**: Via `npm test` / backend test suite, verifying authentication middleware, user attribution, soft-delete cascades, and search queries.
+- **Frontend Unit Tests (`vitest`)**: Via `npm test`, validating components, theme management, and search interaction.
+- **End-to-End Tests (`Playwright`)**: Via `npm test`, verifying sign-in via test auth, full CRUD operations with attribution, global search, user menu (theme switching & sign out), and dashboard metrics.
