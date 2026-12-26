@@ -30,6 +30,18 @@ _STAGES = ("new", "qualified", "proposal", "negotiation", "won", "lost")
 _OPEN_STAGES = ("new", "qualified", "proposal", "negotiation")
 
 
+def _month_expression(dialect_name: str):
+    """SQL expression for a ``YYYY-MM`` month bucket of ``actual_close_date``.
+
+    ``strftime`` exists only in SQLite; Postgres (production) has no such
+    function and errors with UndefinedFunction, so it uses ``to_char`` with
+    the equivalent ``YYYY-MM`` pattern. SQLite (tests/dev) keeps ``strftime``.
+    """
+    if dialect_name == "postgresql":
+        return func.to_char(DEALS.c.actual_close_date, "YYYY-MM")
+    return func.strftime("%Y-%m", DEALS.c.actual_close_date)
+
+
 @router.get("")
 def get_dashboard():
     now = datetime.now()
@@ -40,7 +52,7 @@ def get_dashboard():
         won_rows = (
             conn.execute(
                 select(
-                    func.strftime("%Y-%m", DEALS.c.actual_close_date).label("month"),
+                    _month_expression(conn.dialect.name).label("month"),
                     func.sum(DEALS.c.value_cents).label("won_value_cents"),
                 )
                 .where(

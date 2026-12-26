@@ -84,6 +84,11 @@ export function Modal({
                 if (event.target === event.currentTarget) onClose();
             }}
             onKeyDown={(event) => {
+                // Only the backdrop itself may close on Enter/Space. Keydown
+                // events from controls inside the dialog (typing a space in
+                // a text field, activating a button) bubble to this overlay;
+                // without this check they would close the modal.
+                if (event.target !== event.currentTarget) return;
                 if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
                     onClose();

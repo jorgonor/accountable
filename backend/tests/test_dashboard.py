@@ -1,5 +1,10 @@
 """Dashboard aggregate tests: won revenue, open pipeline, funnel."""
 
+from sqlalchemy import select
+from sqlalchemy.dialects import postgresql, sqlite
+
+from backend.api.dashboard import _month_expression
+
 
 def _open_pipeline(client):
     resp = client.get("/api/dashboard")
@@ -120,3 +125,27 @@ def test_funnel_by_stage(client):
     assert data["funnel_by_stage"]["qualified"] == 20000
     assert data["funnel_by_stage"]["won"] == 0
     assert data["funnel_by_stage"]["lost"] == 0
+
+
+def _compiled_month_sql(dialect_name):
+    statement = select(_month_expression(dialect_name).label("month"))
+    dialect = postgresql.dialect() if dialect_name == "postgresql" else sqlite.dialect()
+    return str(
+        statement.compile(dialect=dialect, compile_kwargs={"literal_binds": True})
+    )
+
+
+def test_month_expression_uses_to_char_on_postgres():
+    # Production runs Postgres, which has no strftime(): the dashboard
+    # query must use to_char there or it fails with UndefinedFunction.
+    sql = _compiled_month_sql("postgresql")
+    assert "to_char" in sql
+    assert "YYYY-MM" in sql
+    assert "strftime" not in sql
+
+
+def test_month_expression_uses_strftime_on_sqlite():
+    sql = _compiled_month_sql("sqlite")
+    assert "strftime" in sql
+    assert "%Y-%m" in sql
+    assert "to_char" not in sql

@@ -9,3 +9,4 @@ Part of the Accountable spec. The index is in `docs/spec.md`.
 - Recent activity list.
 - Follow-ups: upcoming and overdue, shown as tasks until marked done.
 - All figures recompute when a deal is marked won/lost or a follow-up is added/done.
+- The won-revenue month bucket must work on both databases: SQLite `strftime('%Y-%m', …)` in tests/dev and Postgres `to_char(…, 'YYYY-MM')` in production — a SQLite-only function 500s the dashboard on Postgres.

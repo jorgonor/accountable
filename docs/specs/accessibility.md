@@ -10,6 +10,7 @@ Part of the Accountable spec. The index is in `docs/spec.md`.
 - Semantic HTML first; headings `<h1>`–`<h6>` hierarchical; skip link to main content; `scroll-margin-top` on heading anchors.
 - Focus: visible `focus-visible` rings, never `outline-none` without replacement; `:focus-within` for compound controls; sticky overlays must not cover focused element.
 - Destructive actions: confirmation dialog, never immediate.
+- Modals: Enter/Space closes from the backdrop only when the backdrop itself is the event target; keystrokes in controls inside the dialog (typing a space in a field, activating a button) never close it. Escape and the Close button always work.
 - Animations: honor `prefers-reduced-motion`; animate `transform`/`opacity` only; no `transition: all`.
 - Text containers: truncate / line-clamp / break-words; flex children `min-w-0`; empty states handled.
 - URL reflects state (filters, sort, tabs); deep-link stateful UI.
