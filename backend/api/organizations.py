@@ -4,17 +4,27 @@ GET/POST list, GET/PATCH/DELETE one. DELETE is a soft-delete plus an
 application-level cascade to the organization's contacts, deals and their
 activities. DELETE returns the affected linked records so the frontend can
 confirm. Error responses include a fix/next step.
+
+Every route requires authentication (Supabase JWT, or the test auth fallback);
+creates record ``created_by_id``/``updated_by_id`` and updates record
+``updated_by_id`` from the authenticated user.
 """
 
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, update
 
+from backend.api.search import ilike_any
+from backend.auth import get_current_user
 from backend.database import engine
 from backend import models
 
-router = APIRouter(prefix="/organizations", tags=["organizations"])
+router = APIRouter(
+    prefix="/organizations",
+    tags=["organizations"],
+    dependencies=[Depends(get_current_user)],
+)
 
 TABLE = models.organizations
 _UPDATABLE_FIELDS = ("name", "website", "industry", "notes")
@@ -31,19 +41,18 @@ def _not_found(item_type: str = "Organization") -> HTTPException:
 
 
 @router.get("")
-def list_organizations():
-    query = (
-        select(TABLE)
-        .where(TABLE.c.deleted_at.is_(None))
-        .order_by(TABLE.c.created_at.desc())
-    )
+def list_organizations(search: str | None = Query(default=None)):
+    query = select(TABLE).where(TABLE.c.deleted_at.is_(None))
+    if search is not None and search.strip():
+        query = query.where(ilike_any(search.strip(), [TABLE.c.name]))
+    query = query.order_by(TABLE.c.created_at.desc())
     with engine.connect() as conn:
         rows = conn.execute(query).mappings().all()
     return [dict(row) for row in rows]
 
 
 @router.post("", status_code=201)
-def create_organization(payload: dict):
+def create_organization(payload: dict, user: dict = Depends(get_current_user)):
     payload = payload or {}
     name = payload.get("name")
     if not name:
@@ -60,6 +69,8 @@ def create_organization(payload: dict):
         "website": payload.get("website"),
         "industry": payload.get("industry"),
         "notes": payload.get("notes"),
+        "created_by_id": user["id"],
+        "updated_by_id": user["id"],
         "created_at": now,
         "updated_at": now,
     }
@@ -91,7 +102,9 @@ def get_organization(org_id: int):
 
 
 @router.patch("/{org_id}")
-def update_organization(org_id: int, payload: dict):
+def update_organization(
+    org_id: int, payload: dict, user: dict = Depends(get_current_user)
+):
     payload = payload or {}
     fields = {key: payload[key] for key in _UPDATABLE_FIELDS if key in payload}
     if not fields:
@@ -102,6 +115,7 @@ def update_organization(org_id: int, payload: dict):
                 "fix": "Provide at least one of: name, website, industry, notes.",
             },
         )
+    fields["updated_by_id"] = user["id"]
     fields["updated_at"] = datetime.now()
     with engine.begin() as conn:
         result = conn.execute(
@@ -118,7 +132,7 @@ def update_organization(org_id: int, payload: dict):
 
 
 @router.delete("/{org_id}")
-def delete_organization(org_id: int):
+def delete_organization(org_id: int, user: dict = Depends(get_current_user)):
     """Soft-delete the organization and cascade to contacts, deals and activities.
 
     Returns the affected linked records so the frontend can confirm.
@@ -135,12 +149,13 @@ def delete_organization(org_id: int):
             raise _not_found("Organization")
 
         now = datetime.now()
+        attribution = {"updated_by_id": user["id"]}
 
         # Soft-delete the organization itself.
         conn.execute(
             update(TABLE)
             .where(TABLE.c.id == org_id)
-            .values(deleted_at=now, updated_at=now)
+            .values(deleted_at=now, updated_at=now, **attribution)
         )
 
         # Linked contacts (still active).
@@ -189,7 +204,7 @@ def delete_organization(org_id: int):
                     models.activities.c.contact_id.in_(contact_ids),
                     models.activities.c.deleted_at.is_(None),
                 )
-                .values(deleted_at=now, updated_at=now)
+                .values(deleted_at=now, updated_at=now, **attribution)
             )
 
         # Activities linked to those deals.
@@ -211,7 +226,7 @@ def delete_organization(org_id: int):
                     models.activities.c.deal_id.in_(deal_ids),
                     models.activities.c.deleted_at.is_(None),
                 )
-                .values(deleted_at=now, updated_at=now)
+                .values(deleted_at=now, updated_at=now, **attribution)
             )
 
         # Soft-delete the deals and contacts.
@@ -221,7 +236,7 @@ def delete_organization(org_id: int):
                 .where(
                     models.deals.c.id.in_(deal_ids), models.deals.c.deleted_at.is_(None)
                 )
-                .values(deleted_at=now, updated_at=now)
+                .values(deleted_at=now, updated_at=now, **attribution)
             )
         if contact_ids:
             conn.execute(
@@ -230,7 +245,7 @@ def delete_organization(org_id: int):
                     models.contacts.c.id.in_(contact_ids),
                     models.contacts.c.deleted_at.is_(None),
                 )
-                .values(deleted_at=now, updated_at=now)
+                .values(deleted_at=now, updated_at=now, **attribution)
             )
 
         # Refresh the organization to reflect the soft-delete just applied.

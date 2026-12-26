@@ -1,6 +1,8 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/layout/Layout';
+import { SignInScreen } from './components/SignInScreen';
 import { ToastProvider } from './components/Toast';
+import { useSession } from './lib/auth';
 import { ContactsPage } from './pages/ContactsPage';
 import { ContactDetailPage } from './pages/ContactDetailPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -12,9 +14,14 @@ import { OrganizationsPage } from './pages/OrganizationsPage';
 import { PipelinePage } from './pages/PipelinePage';
 import { RecycleBinPage } from './pages/RecycleBinPage';
 
-// Routing shell. The dashboard, pipeline board and recycle bin are filled in
-// by T4/T5; this ticket wires the routes and the record pages.
+// Routing shell. Signed out, the whole app is the sign-in screen; signed in,
+// the session's Bearer token rides on every API request (lib/api.ts) and the
+// routes below render as before.
 export default function App() {
+    const session = useSession();
+    if (session === null) {
+        return <SignInScreen />;
+    }
     return (
         <BrowserRouter>
             <ToastProvider>

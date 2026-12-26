@@ -7,12 +7,21 @@ export type DealStage =
 
 export type ActivityType = 'note' | 'call' | 'email';
 
+// A row of the backend's users table: who records are attributed to.
+export interface User {
+    id: number;
+    email: string;
+    created_at: string;
+}
+
 export interface Organization {
     id: number;
     name: string;
     website: string | null;
     industry: string | null;
     notes: string | null;
+    created_by_id: number | null;
+    updated_by_id: number | null;
     created_at: string;
     updated_at: string;
     deleted_at: string | null;
@@ -26,6 +35,8 @@ export interface Contact {
     phone: string | null;
     job_title: string | null;
     status: ContactStatus;
+    created_by_id: number | null;
+    updated_by_id: number | null;
     created_at: string;
     updated_at: string;
     deleted_at: string | null;
@@ -42,6 +53,8 @@ export interface Deal {
     expected_close_date: string | null;
     actual_close_date: string | null;
     position: number;
+    created_by_id: number | null;
+    updated_by_id: number | null;
     created_at: string;
     updated_at: string;
     deleted_at: string | null;
@@ -56,12 +69,16 @@ export interface Activity {
     happened_at: string;
     follow_up_date: string | null;
     done: boolean;
+    created_by_id: number | null;
+    updated_by_id: number | null;
     created_at: string;
     updated_at: string;
     deleted_at: string | null;
 }
 
-// Payload shapes for create/update calls.
+// Payload shapes for create/update calls. Attribution is not part of a
+// payload: the backend records created_by_id/updated_by_id from the
+// authenticated user on every request.
 export type OrganizationInput = {
     name: string;
     website?: string | null;

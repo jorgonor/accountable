@@ -6,7 +6,7 @@ Accountable runs on one computer for one person. A team can't share it, nobody s
 
 ## Proposed outcome
 
-A small team shares one Accountable on the web. Everyone signs in and works on the same organizations, contacts and deals, and each record shows who added it. A search box in the top bar finds any organization, contact or deal. A menu under your initials holds the theme, light, dark or system, and signing out.
+A small team shares one Accountable on the web. Everyone signs in and works on the same organizations, contacts and deals, and each record shows who added it. A search box in the top bar finds any organization, contact or deal. A menu under your initials holds the theme (light, dark or system) and a sign out button. The sign out button is required in the Layout: signing out clears the session and returns the user to the sign-in screen.
 
 ## Constraints
 

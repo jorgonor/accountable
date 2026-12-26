@@ -1,0 +1,12 @@
+# gitleaks configuration (https://github.com/gitleaks/gitleaks).
+#
+# No allowlist entries: the fake HMAC signing secrets in
+# backend/tests/test_auth.py are generated at runtime, so no secret-like
+# literals sit in the source for the scan to flag.
+#
+# extend.useDefault keeps gitleaks' built-in ruleset active. A config file
+# without it replaces the default rules entirely, which would silently
+# disable detection instead of merely allowing the old test values.
+
+[extend]
+useDefault = true

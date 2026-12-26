@@ -10,12 +10,17 @@ first start / new database.
 """
 
 import os
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 
 import backend.models as models
 
 metadata = models.metadata
+
+# Columns the multi-user schema adds to the core record tables. Databases created
+# before the multi-user change are missing them; ``init_db`` adds them on start
+# (see ``migrate_attribution_columns``).
+ATTRIBUTION_COLUMNS = ("created_by_id", "updated_by_id")
 
 
 def dev_database_path() -> str:
@@ -61,7 +66,44 @@ def _set_sqlite_pragma(dbapi_connection, connection_record):
     cursor.close()
 
 
+def migrate_attribution_columns(engine: Engine) -> None:
+    """Add the attribution columns to core tables of an older database.
+
+    ``metadata.create_all`` only creates missing tables; it never alters
+    existing ones, so a database created before the multi-user change keeps
+    its old shape. This inspects each core table and adds any missing
+    ``created_by_id`` / ``updated_by_id`` column (a nullable FK to users).
+    It is idempotent and a no-op on a database that already has the columns.
+    """
+    inspector = inspect(engine)
+    table_names = set(inspector.get_table_names())
+    if "users" not in table_names:
+        # Nothing to attribute to yet; create_all builds the full schema.
+        return
+    for table in (
+        models.organizations,
+        models.contacts,
+        models.deals,
+        models.activities,
+    ):
+        if table.name not in table_names:
+            continue
+        columns = {column["name"] for column in inspector.get_columns(table.name)}
+        missing = [name for name in ATTRIBUTION_COLUMNS if name not in columns]
+        if not missing:
+            continue
+        with engine.begin() as conn:
+            for name in missing:
+                conn.execute(
+                    text(
+                        f"ALTER TABLE {table.name} ADD COLUMN {name} "
+                        "INTEGER REFERENCES users(id)"
+                    )
+                )
+
+
 def init_db() -> None:
     """Create the data directory and all defined tables (idempotent)."""
     ensure_parent_dir(database_path())
     metadata.create_all(engine)
+    migrate_attribution_columns(engine)

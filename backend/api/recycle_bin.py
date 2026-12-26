@@ -19,14 +19,19 @@ removes the record (and its owned children).
 
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, update, delete
 
+from backend.auth import get_current_user
 from backend.database import engine
 from backend import models
 from backend.api.deals import reindex_stage_positions
 
-router = APIRouter(prefix="/recycle-bin", tags=["recycle-bin"])
+router = APIRouter(
+    prefix="/recycle-bin",
+    tags=["recycle-bin"],
+    dependencies=[Depends(get_current_user)],
+)
 
 TABLES = (
     models.organizations,
@@ -104,7 +109,7 @@ def get_recycle_bin():
 
 
 @router.post("/{type_}/{record_id}/restore")
-def restore_record(type_: str, record_id: int):
+def restore_record(type_: str, record_id: int, user: dict = Depends(get_current_user)):
     """Restore a soft-deleted record.
 
     Only organizations, contacts and deals can be restored. Activities are
@@ -158,7 +163,7 @@ def restore_record(type_: str, record_id: int):
                 conn.execute(
                     update(models.contacts)
                     .where(models.contacts.c.id.in_(contact_ids))
-                    .values(deleted_at=None, updated_at=now)
+                    .values(deleted_at=None, updated_at=now, updated_by_id=user["id"])
                 )
                 conn.execute(
                     update(models.activities)
@@ -166,7 +171,7 @@ def restore_record(type_: str, record_id: int):
                         models.activities.c.contact_id.in_(contact_ids),
                         models.activities.c.deleted_at.is_not(None),
                     )
-                    .values(deleted_at=None, updated_at=now)
+                    .values(deleted_at=None, updated_at=now, updated_by_id=user["id"])
                 )
 
             deals = (
@@ -184,7 +189,7 @@ def restore_record(type_: str, record_id: int):
                 conn.execute(
                     update(models.deals)
                     .where(models.deals.c.id.in_(deal_ids))
-                    .values(deleted_at=None, updated_at=now)
+                    .values(deleted_at=None, updated_at=now, updated_by_id=user["id"])
                 )
                 conn.execute(
                     update(models.activities)
@@ -192,7 +197,7 @@ def restore_record(type_: str, record_id: int):
                         models.activities.c.deal_id.in_(deal_ids),
                         models.activities.c.deleted_at.is_not(None),
                     )
-                    .values(deleted_at=None, updated_at=now)
+                    .values(deleted_at=None, updated_at=now, updated_by_id=user["id"])
                 )
                 for d in deals:
                     restored_deal_stages.setdefault(d["stage"], []).append(d["id"])
@@ -207,7 +212,7 @@ def restore_record(type_: str, record_id: int):
                     models.activities.c.contact_id == record_id,
                     models.activities.c.deleted_at.is_not(None),
                 )
-                .values(deleted_at=None, updated_at=now)
+                .values(deleted_at=None, updated_at=now, updated_by_id=user["id"])
             )
 
         elif table is models.deals:
@@ -220,14 +225,14 @@ def restore_record(type_: str, record_id: int):
                     models.activities.c.deal_id == record_id,
                     models.activities.c.deleted_at.is_not(None),
                 )
-                .values(deleted_at=None, updated_at=now)
+                .values(deleted_at=None, updated_at=now, updated_by_id=user["id"])
             )
             restored_deal_stages.setdefault(row["stage"], []).append(record_id)
 
         conn.execute(
             update(table)
             .where(table.c.id == record_id)
-            .values(deleted_at=None, updated_at=now)
+            .values(deleted_at=None, updated_at=now, updated_by_id=user["id"])
         )
 
         # Restored deals rejoin the board at the end of their stage column, so

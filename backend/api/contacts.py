@@ -1,18 +1,28 @@
 """Contacts API router.
 
-GET/POST list (supports ``?status=``), GET/PATCH/DELETE one. All deletes are
-soft. Error responses include a fix/next step.
+GET/POST list (supports ``?status=``, ``?search=``), GET/PATCH/DELETE one. All
+deletes are soft. Error responses include a fix/next step.
+
+Every route requires authentication (Supabase JWT, or the test auth fallback);
+creates record ``created_by_id``/``updated_by_id`` and updates record
+``updated_by_id`` from the authenticated user.
 """
 
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, update
 
+from backend.api.search import ilike_any
+from backend.auth import get_current_user
 from backend.database import engine
 from backend import models
 
-router = APIRouter(prefix="/contacts", tags=["contacts"])
+router = APIRouter(
+    prefix="/contacts",
+    tags=["contacts"],
+    dependencies=[Depends(get_current_user)],
+)
 
 TABLE = models.contacts
 _UPDATABLE_FIELDS = ("name", "email", "phone", "job_title", "status", "organization_id")
@@ -34,10 +44,15 @@ def _conflict(error: str, fix: str) -> HTTPException:
 
 
 @router.get("")
-def list_contacts(status: str | None = Query(default=None)):
+def list_contacts(
+    status: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+):
     query = select(TABLE).where(TABLE.c.deleted_at.is_(None))
     if status is not None:
         query = query.where(TABLE.c.status == status)
+    if search is not None and search.strip():
+        query = query.where(ilike_any(search.strip(), [TABLE.c.name, TABLE.c.email]))
     query = query.order_by(TABLE.c.created_at.desc())
     with engine.connect() as conn:
         rows = conn.execute(query).mappings().all()
@@ -45,7 +60,7 @@ def list_contacts(status: str | None = Query(default=None)):
 
 
 @router.post("", status_code=201)
-def create_contact(payload: dict):
+def create_contact(payload: dict, user: dict = Depends(get_current_user)):
     payload = payload or {}
     name = payload.get("name")
     if not name:
@@ -82,6 +97,8 @@ def create_contact(payload: dict):
         "phone": payload.get("phone"),
         "job_title": payload.get("job_title"),
         "status": status,
+        "created_by_id": user["id"],
+        "updated_by_id": user["id"],
         "created_at": now,
         "updated_at": now,
     }
@@ -119,7 +136,9 @@ def get_contact(contact_id: int):
 
 
 @router.patch("/{contact_id}")
-def update_contact(contact_id: int, payload: dict):
+def update_contact(
+    contact_id: int, payload: dict, user: dict = Depends(get_current_user)
+):
     payload = payload or {}
     fields = {key: payload[key] for key in _UPDATABLE_FIELDS if key in payload}
     if not fields:
@@ -138,6 +157,7 @@ def update_contact(contact_id: int, payload: dict):
                 "fix": f"Use one of: {', '.join(_VALID_STATUSES)}.",
             },
         )
+    fields["updated_by_id"] = user["id"]
     fields["updated_at"] = datetime.now()
     with engine.begin() as conn:
         result = conn.execute(
@@ -158,7 +178,7 @@ def update_contact(contact_id: int, payload: dict):
 
 
 @router.delete("/{contact_id}")
-def delete_contact(contact_id: int):
+def delete_contact(contact_id: int, user: dict = Depends(get_current_user)):
     """Soft-delete a contact.
 
     Refused with a 409 while an active deal lists this contact as its main
@@ -198,7 +218,11 @@ def delete_contact(contact_id: int):
         conn.execute(
             update(TABLE)
             .where(TABLE.c.id == contact_id)
-            .values(deleted_at=now, updated_at=now)
+            .values(
+                deleted_at=now,
+                updated_at=now,
+                updated_by_id=user["id"],
+            )
         )
         row = (
             conn.execute(select(TABLE).where(TABLE.c.id == contact_id))

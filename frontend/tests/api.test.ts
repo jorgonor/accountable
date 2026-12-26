@@ -1,7 +1,9 @@
-// API client tests: error responses expose the error and the fix/next step.
+// API client tests: error responses expose the error and the fix/next step,
+// requests carry the session's Bearer token, and a 401 clears the session.
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ApiError, api, errorMessage } from '../src/lib/api';
+import { getSession, signIn } from '../src/lib/auth';
 import { cleanupMocks, mockFetch } from './helpers';
 
 afterEach(cleanupMocks);
@@ -93,5 +95,38 @@ describe('api client', () => {
         await expect(api.organizations.list()).rejects.toThrow(
             /Cannot reach the backend/,
         );
+    });
+});
+
+describe('api client authentication', () => {
+    test('sends the session Bearer token with requests', async () => {
+        vi.stubEnv('VITE_SUPABASE_URL', '');
+        vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', '');
+        await signIn('alice@example.com', 'any password');
+        const fetchMock = mockFetch({ 'GET /organizations': [] });
+        await api.organizations.list();
+        const init = fetchMock.mock.calls[0][1] as RequestInit;
+        expect(new Headers(init.headers).get('Authorization')).toBe(
+            'Bearer alice@example.com',
+        );
+    });
+
+    test('a 401 clears the session so the app shows the sign-in screen', async () => {
+        vi.stubEnv('VITE_SUPABASE_URL', '');
+        vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', '');
+        await signIn('alice@example.com', 'any password');
+        mockFetch({
+            'GET /organizations': {
+                status: 401,
+                body: {
+                    detail: {
+                        error: 'Authentication required',
+                        fix: 'Sign in to continue.',
+                    },
+                },
+            },
+        });
+        await expect(api.organizations.list()).rejects.toThrow(ApiError);
+        expect(getSession()).toBeNull();
     });
 });

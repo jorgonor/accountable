@@ -1,11 +1,35 @@
 """Database layer tests: FK enforcement, PRAGMA foreign_keys, soft-delete basics."""
 
-from sqlalchemy import inspect, text
+from sqlalchemy import create_engine, inspect, text
 
 import pytest
 
-from backend.database import engine, is_testing
+from backend.database import engine, is_testing, migrate_attribution_columns
 from backend import models
+
+
+# The shape of the organizations table before the multi-user change: no
+# attribution columns. Used to verify the startup migration.
+_OLD_ORGANIZATIONS_DDL = """
+CREATE TABLE organizations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR NOT NULL,
+    website VARCHAR,
+    industry VARCHAR,
+    notes TEXT,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    deleted_at DATETIME
+)
+"""
+
+_OLD_USERS_DDL = """
+CREATE TABLE users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email VARCHAR NOT NULL UNIQUE,
+    created_at DATETIME NOT NULL
+)
+"""
 
 
 def test_runs_against_test_database():
@@ -92,3 +116,53 @@ def test_value_cents_is_integer_not_float():
     assert isinstance(row["value_cents"], int)
     assert not isinstance(row["value_cents"], float)
     assert row["value_cents"] == 12345
+
+
+def test_migration_adds_attribution_columns_to_old_database(tmp_path):
+    """A database from before the multi-user change gains the attribution columns.
+
+    ``metadata.create_all`` only creates missing tables; it never alters
+    existing ones, so ``init_db`` runs a migration that adds the nullable
+    ``created_by_id`` / ``updated_by_id`` columns to the core tables.
+    """
+    db_path = tmp_path / "old.db"
+    old_engine = create_engine(f"sqlite:///{db_path}")
+    with old_engine.begin() as conn:
+        conn.execute(text(_OLD_ORGANIZATIONS_DDL))
+        conn.execute(text(_OLD_USERS_DDL))
+        conn.execute(
+            text(
+                "INSERT INTO organizations (name, created_at, updated_at) "
+                "VALUES ('Old Co', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            )
+        )
+
+    migrate_attribution_columns(old_engine)
+
+    columns = {c["name"] for c in inspect(old_engine).get_columns("organizations")}
+    assert {"created_by_id", "updated_by_id"} <= columns
+
+    # The new columns are usable: attribute the pre-existing row and read it back.
+    with old_engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO users (email, created_at) "
+                "VALUES ('a@b.c', CURRENT_TIMESTAMP)"
+            )
+        )
+        user_id = conn.execute(
+            text("SELECT id FROM users WHERE email = 'a@b.c'")
+        ).scalar_one()
+        conn.execute(
+            text("UPDATE organizations SET created_by_id = :uid WHERE name = 'Old Co'"),
+            {"uid": user_id},
+        )
+        row = conn.execute(
+            text("SELECT created_by_id FROM organizations WHERE name = 'Old Co'")
+        ).one()
+        assert row[0] == user_id
+
+    # Idempotent: migrating again is a no-op.
+    migrate_attribution_columns(old_engine)
+    columns = {c["name"] for c in inspect(old_engine).get_columns("organizations")}
+    assert {"created_by_id", "updated_by_id"} <= columns

@@ -11,13 +11,18 @@ GET aggregates:
 
 from datetime import datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 
+from backend.auth import get_current_user
 from backend.database import engine
 from backend import models
 
-router = APIRouter(prefix="/dashboard", tags=["dashboard"])
+router = APIRouter(
+    prefix="/dashboard",
+    tags=["dashboard"],
+    dependencies=[Depends(get_current_user)],
+)
 
 DEALS = models.deals
 ACTIVITIES = models.activities

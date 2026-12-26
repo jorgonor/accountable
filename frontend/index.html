@@ -32,13 +32,23 @@
         <script>
             (function () {
                 var saved = localStorage.getItem('accountable-theme');
-                var theme = saved === 'dark' ? 'dark' : 'light';
-                document.documentElement.dataset.theme = theme;
+                var theme =
+                    saved === 'light' || saved === 'dark' || saved === 'system'
+                        ? saved
+                        : 'light';
+                var resolved = theme;
+                if (theme === 'system') {
+                    resolved = window.matchMedia('(prefers-color-scheme: dark)')
+                        .matches
+                        ? 'dark'
+                        : 'light';
+                }
+                document.documentElement.dataset.theme = resolved;
                 var meta = document.querySelector('meta[name="theme-color"]');
                 if (meta) {
                     meta.setAttribute(
                         'content',
-                        theme === 'dark' ? '#04232E' : '#F0F4F5',
+                        resolved === 'dark' ? '#04232E' : '#F0F4F5',
                     );
                 }
             })();

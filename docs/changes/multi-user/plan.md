@@ -25,7 +25,7 @@ To enable parallel development without file conflicts, files are grouped by dist
 - `frontend/src/lib/api.ts` — client method for global search query (`/api/search` or parameterized list queries).
 
 ### Part 4: User Menu & Theme
-- `frontend/src/components/layout/Layout.tsx` — user initials dropdown menu.
+- `frontend/src/components/layout/Layout.tsx` — theme selector (light, dark, system) and a sign out button in the header actions area.
 - `frontend/src/lib/theme.ts` — supporting Light, Dark, and System (device preference) themes.
 
 ### Part 5: Deployment & E2E Tests
@@ -55,7 +55,7 @@ The work is organized in phases:
 2. Add the top bar search component in `frontend/src/components/layout/Layout.tsx` with instant results navigation and case-insensitive matching.
 
 ### Phase 4: User menu & theme
-1. Build the user initials dropdown menu in the top bar (`frontend/src/components/layout/Layout.tsx`) with sign-out functionality.
+1. Build the theme selector in the top bar (`frontend/src/components/layout/Layout.tsx`) with light, dark, and system options, plus a sign out button as a standalone header action. Signing out clears the session and returns the user to the sign-in screen.
 2. Implement theme switching in `frontend/src/lib/theme.ts` supporting Light, Dark, and System (following device settings).
 
 ### Phase 5: Deployment & E2E tests

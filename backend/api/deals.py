@@ -1,23 +1,29 @@
 """Deals API router.
 
-GET/POST list, GET/PATCH/DELETE one. On a stage change the probability
-provided by the frontend is stored as provided, and a ``Moved from X to Y``
-activity note is written and attached to the deal. All deletes are soft.
-Error responses include a fix/next step.
+GET/POST list (supports ``?search=``), GET/PATCH/DELETE one. On a stage change
+the probability provided by the frontend is stored as provided, and a ``Moved
+from X to Y`` activity note is written and attached to the deal. All deletes are
+soft. Error responses include a fix/next step.
 
-Card order is persisted per stage: ``deals.position`` is a dense 1..N
-sequence within each stage column. A PATCH that changes ``stage`` or
-``position`` reindexes the affected stage column(s) in one transaction, so
-the board's drop order survives a refresh.
+Card order is persisted per stage: ``deals.position`` is a dense 1..N sequence
+within each stage column. A PATCH that changes ``stage`` or ``position``
+reindexes the affected stage column(s) in one transaction, so the board's drop
+order survives a refresh.
+
+Every route requires authentication (Supabase JWT, or the test auth fallback);
+creates record ``created_by_id``/``updated_by_id`` and updates record
+``updated_by_id`` from the authenticated user.
 """
 
 from datetime import date, datetime
 import tomllib
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, update
 
+from backend.api.search import ilike_any
+from backend.auth import get_current_user
 from backend.database import engine
 from backend import models
 
@@ -32,7 +38,11 @@ def _load_config() -> dict:
 
 STAGE_DEFAULT_PROBABILITY = _load_config().get("stage_default_probability", {})
 
-router = APIRouter(prefix="/deals", tags=["deals"])
+router = APIRouter(
+    prefix="/deals",
+    tags=["deals"],
+    dependencies=[Depends(get_current_user)],
+)
 
 TABLE = models.deals
 _ACTIVITIES = models.activities
@@ -114,19 +124,18 @@ def reindex_stage_positions(
 
 
 @router.get("")
-def list_deals():
-    query = (
-        select(TABLE)
-        .where(TABLE.c.deleted_at.is_(None))
-        .order_by(TABLE.c.stage, TABLE.c.position, TABLE.c.created_at.desc())
-    )
+def list_deals(search: str | None = Query(default=None)):
+    query = select(TABLE).where(TABLE.c.deleted_at.is_(None))
+    if search is not None and search.strip():
+        query = query.where(ilike_any(search.strip(), [TABLE.c.name]))
+    query = query.order_by(TABLE.c.stage, TABLE.c.position, TABLE.c.created_at.desc())
     with engine.connect() as conn:
         rows = conn.execute(query).mappings().all()
     return [dict(row) for row in rows]
 
 
 @router.post("", status_code=201)
-def create_deal(payload: dict):
+def create_deal(payload: dict, user: dict = Depends(get_current_user)):
     payload = payload or {}
     name = payload.get("name")
     if not name:
@@ -195,6 +204,8 @@ def create_deal(payload: dict):
         "expected_close_date": _parse_date(payload.get("expected_close_date")),
         "actual_close_date": _parse_date(payload.get("actual_close_date")),
         "position": position,
+        "created_by_id": user["id"],
+        "updated_by_id": user["id"],
         "created_at": now,
         "updated_at": now,
     }
@@ -294,7 +305,7 @@ def _parse_update_fields(payload: dict) -> dict:
 
 
 @router.patch("/{deal_id}")
-def update_deal(deal_id: int, payload: dict):
+def update_deal(deal_id: int, payload: dict, user: dict = Depends(get_current_user)):
     fields = _parse_update_fields(payload)
 
     now = datetime.now()
@@ -312,6 +323,7 @@ def update_deal(deal_id: int, payload: dict):
         previous_stage = deal["stage"]
         stage_changed = "stage" in fields and fields["stage"] != previous_stage
 
+        fields["updated_by_id"] = user["id"]
         fields["updated_at"] = now
         result = conn.execute(
             update(TABLE)
@@ -342,6 +354,8 @@ def update_deal(deal_id: int, payload: dict):
                     happened_at=now,
                     follow_up_date=None,
                     done=False,
+                    created_by_id=user["id"],
+                    updated_by_id=user["id"],
                     created_at=now,
                     updated_at=now,
                 )
@@ -372,7 +386,7 @@ def update_deal(deal_id: int, payload: dict):
 
 
 @router.delete("/{deal_id}")
-def delete_deal(deal_id: int):
+def delete_deal(deal_id: int, user: dict = Depends(get_current_user)):
     """Soft-delete a deal and its activities."""
     with engine.begin() as conn:
         deal = (
@@ -385,6 +399,7 @@ def delete_deal(deal_id: int):
         if deal is None:
             raise _not_found("Deal")
         now = datetime.now()
+        attribution = {"updated_by_id": user["id"]}
         # Soft-delete the deal's activities first.
         conn.execute(
             update(_ACTIVITIES)
@@ -392,13 +407,13 @@ def delete_deal(deal_id: int):
                 _ACTIVITIES.c.deal_id == deal_id,
                 _ACTIVITIES.c.deleted_at.is_(None),
             )
-            .values(deleted_at=now, updated_at=now)
+            .values(deleted_at=now, updated_at=now, **attribution)
         )
         # Soft-delete the deal.
         conn.execute(
             update(TABLE)
             .where(TABLE.c.id == deal_id)
-            .values(deleted_at=now, updated_at=now)
+            .values(deleted_at=now, updated_at=now, **attribution)
         )
         deal = (
             conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()

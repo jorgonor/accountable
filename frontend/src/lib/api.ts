@@ -1,6 +1,10 @@
 // Same-origin JSON client for the backend API.
 //
 // In development Vite proxies /api/* to the backend (see vite.config.ts).
+// Every request carries the session's Bearer token (see lib/auth.ts), so the
+// backend can identify the user and record attribution. A 401 means the
+// session is missing, invalid or expired: the session is cleared, which shows
+// the sign-in screen (App follows the session).
 // Backend error responses carry { error, fix }; ApiError exposes both so the
 // UI can show the problem and the fix/next step.
 
@@ -16,6 +20,7 @@ import type {
     Organization,
     OrganizationInput,
 } from '../types';
+import { getSession, signOut } from './auth';
 
 export class ApiError extends Error {
     readonly status: number;
@@ -29,20 +34,41 @@ export class ApiError extends Error {
     }
 }
 
+// Headers for an API request: JSON content type when there is a body, plus
+// the session's Bearer token (the backend identifies the user from it and
+// records attribution).
+function requestHeaders(init?: RequestInit): Headers {
+    const headers = new Headers(init?.headers);
+    if (init?.body !== undefined && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+    }
+    const session = getSession();
+    if (session !== null && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${session.token}`);
+    }
+    return headers;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
     let response: Response;
     try {
-        const headers = new Headers(init?.headers);
-        if (init?.body !== undefined && !headers.has('Content-Type')) {
-            headers.set('Content-Type', 'application/json');
-        }
-        response = await fetch(`/api${path}`, { ...init, headers });
+        response = await fetch(`/api${path}`, {
+            ...init,
+            headers: requestHeaders(init),
+        });
     } catch {
         throw new ApiError(
             'Cannot reach the backend.',
             0,
             'Make sure the app is running with `npm run dev`, then refresh the page.',
         );
+    }
+
+    if (response.status === 401) {
+        // The session is missing, invalid or expired: forget it so the app
+        // shows the sign-in screen. The error below still surfaces to the
+        // caller (e.g. a form's error message) before the screen swaps.
+        signOut();
     }
 
     if (!response.ok) {

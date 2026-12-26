@@ -1,20 +1,30 @@
 """Activities API router.
 
-GET/POST list (optionally ``?contact_id=`` / ``?deal_id=``), GET/PATCH/DELETE
-one. Exactly one of ``contact_id``/``deal_id`` is set per activity
-(application-level constraint). All deletes are soft. Error responses include
-a fix/next step.
+GET/POST list (optionally ``?contact_id=`` / ``?deal_id=`` / ``?search=``),
+GET/PATCH/DELETE one. Exactly one of ``contact_id``/``deal_id`` is set per
+activity (application-level constraint). All deletes are soft. Error responses
+include a fix/next step.
+
+Every route requires authentication (Supabase JWT, or the test auth fallback);
+creates record ``created_by_id``/``updated_by_id`` and updates record
+``updated_by_id`` from the authenticated user.
 """
 
 from datetime import date, datetime
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, update
 
+from backend.api.search import ilike_any
+from backend.auth import get_current_user
 from backend.database import engine
 from backend import models
 
-router = APIRouter(prefix="/activities", tags=["activities"])
+router = APIRouter(
+    prefix="/activities",
+    tags=["activities"],
+    dependencies=[Depends(get_current_user)],
+)
 
 TABLE = models.activities
 _TYPES = ("note", "call", "email")
@@ -51,12 +61,15 @@ def _not_found(item_type: str = "Activity") -> HTTPException:
 def list_activities(
     contact_id: int | None = Query(default=None),
     deal_id: int | None = Query(default=None),
+    search: str | None = Query(default=None),
 ):
     query = select(TABLE).where(TABLE.c.deleted_at.is_(None))
     if contact_id is not None:
         query = query.where(TABLE.c.contact_id == contact_id)
     if deal_id is not None:
         query = query.where(TABLE.c.deal_id == deal_id)
+    if search is not None and search.strip():
+        query = query.where(ilike_any(search.strip(), [TABLE.c.description]))
     query = query.order_by(TABLE.c.happened_at.desc(), TABLE.c.created_at.desc())
     with engine.connect() as conn:
         rows = conn.execute(query).mappings().all()
@@ -64,7 +77,7 @@ def list_activities(
 
 
 @router.post("", status_code=201)
-def create_activity(payload: dict):
+def create_activity(payload: dict, user: dict = Depends(get_current_user)):
     payload = payload or {}
     contact_id = payload.get("contact_id")
     deal_id = payload.get("deal_id")
@@ -106,6 +119,8 @@ def create_activity(payload: dict):
         "happened_at": _parse_datetime(payload.get("happened_at", now)),
         "follow_up_date": _parse_date(payload.get("follow_up_date")),
         "done": bool(payload.get("done", False)),
+        "created_by_id": user["id"],
+        "updated_by_id": user["id"],
         "created_at": now,
         "updated_at": now,
     }
@@ -143,7 +158,9 @@ def get_activity(activity_id: int):
 
 
 @router.patch("/{activity_id}")
-def update_activity(activity_id: int, payload: dict):
+def update_activity(
+    activity_id: int, payload: dict, user: dict = Depends(get_current_user)
+):
     payload = payload or {}
     fields = {key: payload[key] for key in _UPDATABLE_FIELDS if key in payload}
     if not fields:
@@ -168,6 +185,7 @@ def update_activity(activity_id: int, payload: dict):
         fields["happened_at"] = _parse_datetime(fields["happened_at"])
     if "follow_up_date" in fields:
         fields["follow_up_date"] = _parse_date(fields["follow_up_date"])
+    fields["updated_by_id"] = user["id"]
     fields["updated_at"] = datetime.now()
     with engine.begin() as conn:
         result = conn.execute(
@@ -188,7 +206,7 @@ def update_activity(activity_id: int, payload: dict):
 
 
 @router.delete("/{activity_id}")
-def delete_activity(activity_id: int):
+def delete_activity(activity_id: int, user: dict = Depends(get_current_user)):
     """Soft-delete an activity."""
     with engine.begin() as conn:
         row = (
@@ -206,7 +224,11 @@ def delete_activity(activity_id: int):
         conn.execute(
             update(TABLE)
             .where(TABLE.c.id == activity_id)
-            .values(deleted_at=now, updated_at=now)
+            .values(
+                deleted_at=now,
+                updated_at=now,
+                updated_by_id=user["id"],
+            )
         )
         row = (
             conn.execute(select(TABLE).where(TABLE.c.id == activity_id))

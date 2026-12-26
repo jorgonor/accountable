@@ -4,13 +4,18 @@ GET deals grouped by stage with ``position`` (board payload). One column per
 stage: New, Qualified, Proposal, Negotiation, Won, Lost.
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
+from backend.auth import get_current_user
 from backend.database import engine
 from backend import models
 
-router = APIRouter(prefix="/pipeline", tags=["pipeline"])
+router = APIRouter(
+    prefix="/pipeline",
+    tags=["pipeline"],
+    dependencies=[Depends(get_current_user)],
+)
 
 DEALS = models.deals
 _STAGES = ("new", "qualified", "proposal", "negotiation", "won", "lost")

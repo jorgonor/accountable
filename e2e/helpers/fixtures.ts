@@ -6,6 +6,10 @@
 //   running.
 // - sampleData: every test starts from the fixed sample data, via the
 //   documented `npm run seed` command pointed at the test database.
+// - signedIn: the app shows the sign-in screen while signed out, so every
+//   test seeds a test-auth session (frontend/src/lib/auth.ts stores it in
+//   localStorage; the backend's test auth identifies the user from the Bearer
+//   token). Dedicated sign-in flow tests come with the multi-user e2e ticket.
 // - consoleErrors: success criterion 8 — no errors in the browser console
 //   throughout. Any console error or uncaught page error fails the test.
 
@@ -25,6 +29,26 @@ export const test = base.extend<{ consoleErrors: string[] }>({
     sampleData: [
         async ({}, use) => {
             await resetToSampleData();
+            await use();
+        },
+        { auto: true },
+    ],
+
+    signedIn: [
+        async ({ page }, use) => {
+            await page.addInitScript(() => {
+                try {
+                    localStorage.setItem(
+                        'accountable-session',
+                        JSON.stringify({
+                            token: 'e2e@accountable.local',
+                            email: 'e2e@accountable.local',
+                        }),
+                    );
+                } catch {
+                    // Storage blocked: the app shows the sign-in screen.
+                }
+            });
             await use();
         },
         { auto: true },

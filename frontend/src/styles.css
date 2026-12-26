@@ -508,6 +508,19 @@ td.actions-col {
     background: var(--bg);
 }
 
+/* Header actions: theme selector + sign out button. */
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.signout-button {
+    font-size: 13px;
+    padding: 6px 12px;
+    white-space: nowrap;
+}
+
 .row-actions {
     display: inline-flex;
     gap: 4px;
@@ -588,6 +601,34 @@ td.actions-col {
     justify-content: flex-end;
     gap: 8px;
     margin-top: 8px;
+}
+
+/* Sign-in screen */
+.signin-page {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+}
+
+.signin-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 32px rgba(7, 59, 76, 0.16);
+    padding: 36px 32px;
+    width: 100%;
+    max-width: 400px;
+}
+
+.signin-title {
+    font-size: 26px;
+    margin: 10px 0 20px;
+}
+
+.signin-submit {
+    width: 100%;
+    margin-top: 4px;
 }
 
 /* Modal */

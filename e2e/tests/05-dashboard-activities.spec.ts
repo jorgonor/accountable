@@ -6,12 +6,7 @@
 
 import { test, expect } from '../helpers/fixtures';
 import { FRONTEND_PORT } from '../helpers/app';
-import {
-    currentMonth,
-    dateString,
-    parseCurrency,
-    usd,
-} from '../helpers/format';
+import { currentMonth, dateString, usd } from '../helpers/format';
 
 const API = `http://localhost:${FRONTEND_PORT}/api`;
 
@@ -98,12 +93,24 @@ test.describe('Dashboard figures match the data (criterion 6)', () => {
     test('the figures reflect a deal marked won or lost', async ({ page }) => {
         await page.goto('/');
         await expect(metricValue(page, 'Open pipeline')).toBeVisible();
-        const wonBefore = parseCurrency(
-            await metricValue(page, 'Won this month').innerText(),
-        );
-        const openBefore = parseCurrency(
-            await metricValue(page, 'Open pipeline').innerText(),
-        );
+        // Baselines come from the API, not the screen: the dashboard metrics
+        // render $0.00 until their fetch resolves, so reading them off the
+        // screen races the load. (The sibling test above computes its figures
+        // from the API for the same reason.)
+        const dealsBefore = await apiGet<DealRow[]>(page, '/deals');
+        const openBefore = dealsBefore
+            .filter((deal) => OPEN_STAGES.has(deal.stage))
+            .reduce((sum, deal) => sum + deal.value_cents, 0);
+        const dashboardBefore = await apiGet<{
+            won_revenue_by_month: Array<{
+                month: string;
+                won_value_cents: number;
+            }>;
+        }>(page, '/dashboard');
+        const wonBefore =
+            dashboardBefore.won_revenue_by_month.find(
+                (row) => row.month === currentMonth(),
+            )?.won_value_cents ?? 0;
 
         // Mark Acme training ($12,000.00, New) as won, closing it today.
         await page

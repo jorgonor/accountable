@@ -47,3 +47,19 @@ def client():
     """FastAPI test client against the test database (seed skipped in test mode)."""
     with TestClient(app) as client:
         yield client
+
+
+@pytest.fixture
+def auth():
+    """Test-auth Bearer headers: in test mode the token is the email itself.
+
+    The test auth fallback (backend/auth.py) identifies the user from the
+    Bearer token, so tests pass ``auth("alice@example.com")`` as request
+    headers to act as a particular user. A request without headers acts as
+    the default test user.
+    """
+
+    def headers_for(email: str) -> dict:
+        return {"Authorization": f"Bearer {email}"}
+
+    return headers_for

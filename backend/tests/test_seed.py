@@ -2,7 +2,7 @@
 
 from backend.database import engine
 from backend import models
-from backend.seed import seed
+from backend.seed import seed, _SEED_USER_EMAIL
 
 
 def test_seed_fixed_counts():
@@ -99,3 +99,31 @@ def test_seed_activities_exactly_one_of_contact_or_deal():
     assert len(activities) == 11
     for activity in activities:
         assert (activity["contact_id"] is None) != (activity["deal_id"] is None)
+
+
+def test_seed_attributes_records_to_seed_user():
+    seed()
+    with engine.connect() as conn:
+        users = conn.execute(models.users.select()).mappings().all()
+        records = (
+            list(conn.execute(models.organizations.select()).mappings().all())
+            + list(conn.execute(models.contacts.select()).mappings().all())
+            + list(conn.execute(models.deals.select()).mappings().all())
+            + list(conn.execute(models.activities.select()).mappings().all())
+        )
+    assert len(users) == 1
+    assert users[0]["email"] == _SEED_USER_EMAIL
+    seed_user_id = users[0]["id"]
+    assert records
+    for record in records:
+        assert record["created_by_id"] == seed_user_id
+        assert record["updated_by_id"] == seed_user_id
+
+
+def test_seed_reset_keeps_exactly_one_user():
+    seed()
+    seed()
+    with engine.connect() as conn:
+        users = conn.execute(models.users.select()).mappings().all()
+    assert len(users) == 1
+    assert users[0]["email"] == _SEED_USER_EMAIL

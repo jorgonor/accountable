@@ -3,6 +3,14 @@
 All tables carry ``id``, ``created_at``, ``updated_at`` and a nullable
 ``deleted_at`` for soft-deletion. Normal queries filter ``deleted_at IS NULL``.
 
+The core record tables (organizations, contacts, deals, activities) also carry
+the user attribution columns ``created_by_id`` and ``updated_by_id`` (nullable
+foreign keys to ``users``): who added the record and who last changed it. The
+API records them on every write (authentication is required on every route),
+so they are only NULL on rows that predate the multi-user schema (added by the
+startup migration in ``backend/database.py``) or on rows inserted straight into
+the database.
+
 Foreign keys use ``ON DELETE NO ACTION`` / ``ON UPDATE NO ACTION`` and are
 enforced by SQLite when ``PRAGMA foreign_keys=ON``. There is no
 ``ON DELETE CASCADE`` anywhere: soft-delete cascade is done in application
@@ -25,6 +33,14 @@ from sqlalchemy import (
 
 metadata = MetaData()
 
+users = Table(
+    "users",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("email", String, nullable=False, unique=True),
+    Column("created_at", DateTime, nullable=False, server_default=func.now()),
+)
+
 organizations = Table(
     "organizations",
     metadata,
@@ -33,6 +49,18 @@ organizations = Table(
     Column("website", String, nullable=True),
     Column("industry", String, nullable=True),
     Column("notes", Text, nullable=True),
+    Column(
+        "created_by_id",
+        Integer,
+        ForeignKey("users.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
+    Column(
+        "updated_by_id",
+        Integer,
+        ForeignKey("users.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
     Column("created_at", DateTime, nullable=False, server_default=func.now()),
     Column("updated_at", DateTime, nullable=False, server_default=func.now()),
     Column("deleted_at", DateTime, nullable=True),
@@ -53,6 +81,18 @@ contacts = Table(
     Column("phone", String, nullable=True),
     Column("job_title", String, nullable=True),
     Column("status", String, nullable=False),
+    Column(
+        "created_by_id",
+        Integer,
+        ForeignKey("users.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
+    Column(
+        "updated_by_id",
+        Integer,
+        ForeignKey("users.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
     Column("created_at", DateTime, nullable=False, server_default=func.now()),
     Column("updated_at", DateTime, nullable=False, server_default=func.now()),
     Column("deleted_at", DateTime, nullable=True),
@@ -81,6 +121,18 @@ deals = Table(
     Column("expected_close_date", Date, nullable=True),
     Column("actual_close_date", Date, nullable=True),
     Column("position", Integer, nullable=False, server_default="0"),
+    Column(
+        "created_by_id",
+        Integer,
+        ForeignKey("users.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
+    Column(
+        "updated_by_id",
+        Integer,
+        ForeignKey("users.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
     Column("created_at", DateTime, nullable=False, server_default=func.now()),
     Column("updated_at", DateTime, nullable=False, server_default=func.now()),
     Column("deleted_at", DateTime, nullable=True),
@@ -107,15 +159,27 @@ activities = Table(
     Column("happened_at", DateTime, nullable=False, server_default=func.now()),
     Column("follow_up_date", Date, nullable=True),
     Column("done", Boolean, nullable=False, server_default="0"),
+    Column(
+        "created_by_id",
+        Integer,
+        ForeignKey("users.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
+    Column(
+        "updated_by_id",
+        Integer,
+        ForeignKey("users.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
     Column("created_at", DateTime, nullable=False, server_default=func.now()),
     Column("updated_at", DateTime, nullable=False, server_default=func.now()),
     Column("deleted_at", DateTime, nullable=True),
 )
 
-ALL_TABLES = [organizations, contacts, deals, activities]
+ALL_TABLES = [organizations, contacts, deals, activities, users]
 
 # Child-first order, safe for hard deletes (respects ON DELETE NO ACTION).
-DELETE_ORDER = [activities, deals, contacts, organizations]
+DELETE_ORDER = [activities, deals, contacts, organizations, users]
 
 TABLES_BY_NAME = {
     "organizations": organizations,

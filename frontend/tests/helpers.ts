@@ -1,6 +1,7 @@
 // Shared test helpers: a fetch mock that mimics the backend's JSON API.
 
 import { vi } from 'vitest';
+import { signOut } from '../src/lib/auth';
 
 export type RouteResponse = { status?: number; body?: unknown } | unknown;
 
@@ -65,5 +66,9 @@ function makeResponse(entry: RouteEntry): Response {
 
 export function cleanupMocks() {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
+    // Test isolation: no session or other stored state leaks between tests.
+    localStorage.clear();
+    signOut();
 }

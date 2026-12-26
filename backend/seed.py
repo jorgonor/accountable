@@ -24,6 +24,13 @@ past (running late) and some in the near future (expected soon) — and won/lost
 deals carry ``actual_close_date`` values spread over recent months, so the
 dashboard is alive on first start (docs/spec.md section 1.1, "Sample data").
 
+Seeding is a full reset: it hard-deletes every row (including the local
+``users`` table) and inserts one dedicated seed user (``_SEED_USER_EMAIL``),
+to whose integer id every sample record's ``created_by_id`` /
+``updated_by_id`` points. Real users sign in through Supabase and are
+find-or-created in the ``users`` table on their first request
+(see ``backend/auth.py``).
+
 Called on first start / new database and by ``npm run seed`` (which resets the
 database to the sample data).
 """
@@ -37,6 +44,9 @@ from backend import models
 
 _CONFIG_PATH = Path(__file__).resolve().parent / "config.toml"
 _SEED_CONFIG_PATH = Path(__file__).resolve().parent / "seed.toml"
+
+# The dedicated user every sample record is attributed to (created by seed()).
+_SEED_USER_EMAIL = "seed@accountable.local"
 
 
 def _load_config(path: Path) -> dict:
@@ -921,6 +931,14 @@ def _repair_references(
     return contacts, deals, kept_activities
 
 
+def _attribute(records: list, user_id: int) -> list:
+    """Stamp sample records with the seed user's attribution columns."""
+    return [
+        {**record, "created_by_id": user_id, "updated_by_id": user_id}
+        for record in records
+    ]
+
+
 def seed() -> None:
     """Reset the database to the sample data (delete all, then insert).
 
@@ -931,6 +949,10 @@ def seed() -> None:
     above are supersets, and only the configured totals are inserted. Deal
     probabilities come from ``config.toml``. Dangling references left by the
     configured truncation are repaired (see ``_repair_references``).
+
+    The reset is total: every row is hard-deleted (including the ``users``
+    table — real users are re-created when they next sign in), then one seed
+    user is inserted and every sample record is attributed to it.
     """
     init_db()
     counts = _sample_data_counts()
@@ -952,6 +974,18 @@ def seed() -> None:
         # Hard-delete in child-first order (safe for a reset tool; not the API).
         for table in models.DELETE_ORDER:
             conn.execute(table.delete())
+        # The dedicated user every sample record is attributed to.
+        seed_user_result = conn.execute(
+            models.users.insert().values(email=_SEED_USER_EMAIL)
+        )
+        seed_user_pk = seed_user_result.inserted_primary_key
+        if not seed_user_pk:
+            raise RuntimeError("the seed user was not inserted")
+        seed_user_id = seed_user_pk[0]
+        organizations = _attribute(organizations, seed_user_id)
+        contacts = _attribute(contacts, seed_user_id)
+        deals = _attribute(deals, seed_user_id)
+        activities = _attribute(activities, seed_user_id)
         # Guard the empties: executing an insert with no rows renders as
         # "INSERT ... DEFAULT VALUES", which violates the NOT NULL columns.
         if organizations:
