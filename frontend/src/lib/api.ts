@@ -125,6 +125,15 @@ export interface DashboardData {
     overdue_follow_ups: Activity[];
 }
 
+// Global search results (GET /api/search): full records per type. The backend
+// matches case-insensitively, so the same query behaves alike on SQLite
+// (tests) and Postgres (production).
+export interface SearchResults {
+    organizations: Organization[];
+    contacts: Contact[];
+    deals: Deal[];
+}
+
 export interface RecycleBin {
     organizations: Organization[];
     contacts: Contact[];
@@ -219,6 +228,10 @@ export const api = {
             request<SingleRecordResult<Activity>>(`/activities/${id}`, {
                 method: 'DELETE',
             }),
+    },
+    search: {
+        query: (q: string) =>
+            request<SearchResults>(`/search?q=${encodeURIComponent(q)}`),
     },
     pipeline: {
         list: () => request<PipelinePayload>('/pipeline'),

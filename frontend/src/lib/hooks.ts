@@ -1,7 +1,7 @@
 // Shared hooks: data fetching and URL-synced table state (search, sort).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { errorMessage } from './api';
 
@@ -49,6 +49,28 @@ export function useResource<T>(
 
     const reload = useCallback(() => setNonce((n) => n + 1), []);
     return { data, loading, error, reload };
+}
+
+// Calls onDismiss when a pointer-down happens outside the referenced
+// element, while active (e.g. closing a dropdown or menu).
+export function useDismissOnOutsidePointerDown<T extends HTMLElement>(
+    ref: RefObject<T | null>,
+    active: boolean,
+    onDismiss: () => void,
+): void {
+    useEffect(() => {
+        if (!active) return;
+        function onPointerDown(event: MouseEvent): void {
+            if (
+                ref.current !== null &&
+                !ref.current.contains(event.target as Node)
+            ) {
+                onDismiss();
+            }
+        }
+        document.addEventListener('mousedown', onPointerDown);
+        return () => document.removeEventListener('mousedown', onPointerDown);
+    }, [active, onDismiss, ref]);
 }
 
 export interface ColumnDef<T> {

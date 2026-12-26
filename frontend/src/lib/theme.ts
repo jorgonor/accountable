@@ -24,12 +24,36 @@ export function getTheme(): Theme {
 export function getResolvedTheme(theme: Theme): 'light' | 'dark' {
     if (theme !== 'system') return theme;
     return typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-color-scheme: dark)').matches
         ? 'dark'
         : 'light';
 }
 
+// While the stored theme is 'system', follow device preference changes: a
+// single prefers-color-scheme listener (registered once) re-applies the
+// resolved theme whenever the OS flips light/dark. Manual Light/Dark choices
+// are left alone because the handler checks the stored theme first.
+let systemListenerRegistered = false;
+
+function registerSystemListener(): void {
+    if (systemListenerRegistered) return;
+    if (
+        typeof window === 'undefined' ||
+        typeof window.matchMedia !== 'function'
+    ) {
+        return;
+    }
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    if (typeof media.addEventListener !== 'function') return;
+    media.addEventListener('change', () => {
+        if (getTheme() === 'system') applyTheme('system');
+    });
+    systemListenerRegistered = true;
+}
+
 export function applyTheme(theme: Theme): void {
+    registerSystemListener();
     const resolved = getResolvedTheme(theme);
     document.documentElement.dataset.theme = resolved;
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -44,6 +68,12 @@ export function applyTheme(theme: Theme): void {
     } catch {
         // localStorage not available (e.g. in tests); ignore.
     }
+}
+
+// Chooses a theme explicitly (the user menu's Light / Dark / System options):
+// persists it under the same key applyTheme writes and applies it now.
+export function setTheme(theme: Theme): void {
+    applyTheme(theme);
 }
 
 export function toggleTheme(current: Theme): Theme {

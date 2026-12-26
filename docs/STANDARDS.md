@@ -15,6 +15,7 @@ Do not reformat files to LF, and do not commit mixed line endings.
 8. Follow Open-Closed Principle
 9. Promote the user of known software design patterns.
 10. Evaluate using pre-existing libraries with wide community support instead of writing all the code from scratch.
+11. Frontend code should only share components in files when the component is less than five lines. If it is not, a new component source file is required.
 
 ## Testing
 

@@ -244,8 +244,13 @@ describe('App sign-in', () => {
             email: 'test@accountable.local',
         });
 
-        // Sign out from the header action button.
-        fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+        // Sign out from the user menu under the initials.
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: /user menu for test@accountable\.local/i,
+            }),
+        );
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
 
         expect(getSession()).toBeNull();
         expect(localStorage.getItem('accountable-session')).toBeNull();

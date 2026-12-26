@@ -14,5 +14,5 @@ Part of the Accountable spec. The index is in `docs/spec.md`.
 - Text containers: truncate / line-clamp / break-words; flex children `min-w-0`; empty states handled.
 - URL reflects state (filters, sort, tabs); deep-link stateful UI.
 - `touch-action: manipulation`; `overscroll-behavior: contain` in modals.
-- `color-scheme` follows the mode (`light` default, `dark` when chosen); `<meta name="theme-color">` matches the current background; the theme toggle is an icon-only button with an `aria-label`.
+- `color-scheme` follows the mode (`light` default, `dark` when chosen); `<meta name="theme-color">` matches the current background; the theme choice lives in the user menu under the initials (a button with an `aria-label`, `aria-haspopup="menu"` and `aria-expanded`; Light/Dark/System are `menuitemradio` options with `aria-checked`, and Escape closes the menu).
 - Dates/numbers via `Intl.*`; no hardcoded formats.

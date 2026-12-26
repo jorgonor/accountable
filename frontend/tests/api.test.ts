@@ -41,6 +41,27 @@ describe('api client', () => {
         );
     });
 
+    test('global search asks the backend and returns grouped results', async () => {
+        const fetchMock = mockFetch({
+            'GET /search': {
+                organizations: [{ id: 1, name: 'Acme Corp' }],
+                contacts: [{ id: 2, name: 'Alice Acme', email: 'a@x.co' }],
+                deals: [{ id: 3, name: 'Acme expansion' }],
+            },
+        });
+        const results = await api.search.query('ACME & Co');
+        // The query is sent as typed (the backend matches case-insensitively)
+        // and URL-encoded.
+        expect(String(fetchMock.mock.calls[0][0])).toBe(
+            '/api/search?q=ACME%20%26%20Co',
+        );
+        expect(results.organizations).toEqual([{ id: 1, name: 'Acme Corp' }]);
+        expect(results.contacts).toEqual([
+            { id: 2, name: 'Alice Acme', email: 'a@x.co' },
+        ]);
+        expect(results.deals).toEqual([{ id: 3, name: 'Acme expansion' }]);
+    });
+
     test('passes activity filters', async () => {
         const fetchMock = mockFetch({ 'GET /activities': [] });
         await api.activities.list({ contact_id: 3 });
