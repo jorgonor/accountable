@@ -1,0 +1,31 @@
+# Render Blueprint for Accountable: one free web service serving the
+# FastAPI backend and the built frontend from the same process.
+#
+# The three Supabase settings (DATABASE_URL, SUPABASE_URL,
+# SUPABASE_PUBLISHABLE_KEY) are prompted for when the Blueprint is created
+# and entered in Render — never written in this file. The build maps the
+# last two onto the VITE_-prefixed names the frontend bundle is compiled
+# with, so the same three values work for local `npm start` too.
+services:
+    - type: web
+      name: accountable
+      runtime: python
+      # Nearest Render region to the Supabase project (eu-west-1).
+      region: frankfurt
+      plan: free
+      buildCommand: 'export VITE_SUPABASE_URL="${VITE_SUPABASE_URL:-$SUPABASE_URL}" VITE_SUPABASE_PUBLISHABLE_KEY="${VITE_SUPABASE_PUBLISHABLE_KEY:-$SUPABASE_PUBLISHABLE_KEY}" && pip install uv && uv sync --frozen --no-dev && npm ci && npm run --workspace frontend build'
+      # Migrations (schema creation / attribution columns) run on start,
+      # then uvicorn serves API + built frontend on Render's $PORT.
+      startCommand: 'uv run python -c "from backend.database import init_db; init_db()" && uv run uvicorn backend.main:app --host 0.0.0.0 --port "$PORT"'
+      healthCheckPath: /api/health
+      envVars:
+          - key: PYTHON_VERSION
+            value: 3.12.7
+          - key: TZ
+            value: America/New_York
+          - key: DATABASE_URL
+            sync: false
+          - key: SUPABASE_URL
+            sync: false
+          - key: SUPABASE_PUBLISHABLE_KEY
+            sync: false

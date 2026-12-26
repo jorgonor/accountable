@@ -16,6 +16,7 @@
         "test:e2e": "npx playwright test --config e2e/playwright.config.ts",
         "test:unit": "concurrently --success all --prefix-colors blue,green \"npm:test:backend\" \"npm:test:frontend\"",
         "seed": "uv run python -m backend.seed",
+        "start": "npm run --workspace frontend build && uv run uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-10000}",
         "format": "npm run format:frontend && npm run format:backend",
         "format:frontend": "npx prettier --write \"frontend/**/*.{ts,tsx,json,md,html,css}\" \"e2e/**/*.{ts,tsx}\" \"package.json\" \"frontend/package.json\" \"eslint.config.mjs\" \"*.md\"",
         "format:backend": "uv run ruff format backend/",

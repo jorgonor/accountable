@@ -34,23 +34,50 @@ export const TEST_DB_PATH = path.join(
 );
 const logDir = path.join(repoRoot, 'data', 'e2e-logs');
 
+// Variables that must never reach the e2e app, even when a developer .env
+// (loaded by Vite via envDir and by the backend via load_dotenv) or the
+// surrounding shell defines them: the suites sign in through the test auth
+// fallback on SQLite and never touch Supabase or the deployment database,
+// so CI needs no secrets. They are set to '' rather than deleted because an
+// existing (empty) process variable wins over .env file values in both
+// loaders, while a deleted variable would be refilled from the .env file.
+const SUPABASE_ENV_KEYS = [
+    'DATABASE_URL',
+    'SUPABASE_URL',
+    'SUPABASE_JWT_SECRET',
+    'SUPABASE_PUBLISHABLE_KEY',
+    'VITE_SUPABASE_URL',
+    'VITE_SUPABASE_PUBLISHABLE_KEY',
+] as const;
+
+function withoutSupabase(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    const cleaned = { ...env };
+    for (const key of SUPABASE_ENV_KEYS) {
+        cleaned[key] = '';
+    }
+    return cleaned;
+}
+
 // Environment that points the backend at the e2e test database. The backend
 // picks the test path when ACCOUNTABLE_ENV=test (see backend/database.py).
 function testEnv(): NodeJS.ProcessEnv {
-    return {
+    return withoutSupabase({
         ...process.env,
         ACCOUNTABLE_ENV: 'test',
         ACCOUNTABLE_TEST_DB_PATH: TEST_DB_PATH,
-    };
+    });
 }
 
 // Environment that tells Vite which ports to use (see frontend/vite.config.ts).
+// The Supabase variables are blanked so the frontend picks its test auth
+// mode (see frontend/src/lib/auth.ts) instead of signing in against the
+// project in a developer's .env.
 function frontendEnv(): NodeJS.ProcessEnv {
-    return {
+    return withoutSupabase({
         ...process.env,
         ACCOUNTABLE_FRONTEND_PORT: String(FRONTEND_PORT),
         ACCOUNTABLE_BACKEND_PORT: String(BACKEND_PORT),
-    };
+    });
 }
 
 interface RunningApp {

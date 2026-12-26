@@ -41,8 +41,33 @@ def database_path() -> str:
     return test_database_path() if is_testing() else dev_database_path()
 
 
+def _configured_database_url() -> str | None:
+    """The deployment database URL (``DATABASE_URL``), normalized for SQLAlchemy.
+
+    Production (Render) reads the Supabase Postgres connection string from
+    ``DATABASE_URL``. Providers hand out ``postgres://`` or bare
+    ``postgresql://`` URLs; SQLAlchemy needs the dialect driver spelled out,
+    so both are rewritten to ``postgresql+psycopg://``.
+    """
+    url = os.getenv("DATABASE_URL", "").strip()
+    if not url:
+        return None
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
+
+
 def database_url() -> str:
-    return f"sqlite:///{database_path()}"
+    # Tests always use their own SQLite file — ``npm test`` must never touch
+    # the deployment database, even when DATABASE_URL is present in .env.
+    if is_testing():
+        return f"sqlite:///{test_database_path()}"
+    configured = _configured_database_url()
+    if configured is not None:
+        return configured
+    return f"sqlite:///{dev_database_path()}"
 
 
 def ensure_parent_dir(path: str) -> None:
@@ -51,19 +76,23 @@ def ensure_parent_dir(path: str) -> None:
         os.makedirs(parent, exist_ok=True)
 
 
+_is_sqlite_url = database_url().startswith("sqlite:")
 engine: Engine = create_engine(
-    database_url(), connect_args={"check_same_thread": False}
+    database_url(),
+    connect_args={"check_same_thread": False} if _is_sqlite_url else {},
 )
 
 
 # SQLite enforces foreign keys only when PRAGMA foreign_keys=ON, and that pragma
 # is per-connection (not persistent). Apply it to every new connection so FKs
 # (ON DELETE NO ACTION / ON UPDATE NO ACTION) are actually enforced.
-@event.listens_for(engine, "connect")
-def _set_sqlite_pragma(dbapi_connection, connection_record):
-    cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.close()
+if _is_sqlite_url:
+
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
 
 def migrate_attribution_columns(engine: Engine) -> None:
@@ -103,7 +132,13 @@ def migrate_attribution_columns(engine: Engine) -> None:
 
 
 def init_db() -> None:
-    """Create the data directory and all defined tables (idempotent)."""
-    ensure_parent_dir(database_path())
+    """Create the data directory and all defined tables (idempotent).
+
+    This is also the deployment migration step: on Render the service runs
+    it on start (see ``render.yaml``), so a fresh Postgres database gets the
+    full schema and an older one gains any missing attribution columns.
+    """
+    if database_url().startswith("sqlite:"):
+        ensure_parent_dir(database_path())
     metadata.create_all(engine)
     migrate_attribution_columns(engine)

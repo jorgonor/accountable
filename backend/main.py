@@ -10,10 +10,14 @@ token (verified per ``backend/auth.py``) or, in test mode / when Supabase is
 not configured, the test auth fallback.
 """
 
+import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from backend.api.activities import router as activities_router
 from backend.api.contacts import router as contacts_router
@@ -61,3 +65,42 @@ app.include_router(recycle_bin_router, prefix="/api")
 @app.get("/api/health", tags=["health"])
 def health():
     return {"status": "ok"}
+
+
+# --- Built frontend (production / Render) -----------------------------------
+# On Render there is no Vite dev server: this one service serves the API and
+# the built SPA from ``frontend/dist`` (see render.yaml). Locally under
+# ``npm run dev`` the dist folder may not exist (or be stale) and Vite serves
+# the frontend instead, so mounting is skipped unless an index.html is there.
+# ``ACCOUNTABLE_FRONTEND_DIST`` overrides the folder (used by tests).
+
+
+def frontend_dist_dir() -> Path:
+    override = os.getenv("ACCOUNTABLE_FRONTEND_DIST", "").strip()
+    if override:
+        return Path(override)
+    return Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+
+def serve_frontend(application: FastAPI) -> None:
+    """Mount the built frontend: /assets statically, everything else as the SPA."""
+    dist = frontend_dist_dir()
+    index = dist / "index.html"
+    if not index.is_file():
+        return
+    assets = dist / "assets"
+    if assets.is_dir():
+        application.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+    @application.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str):
+        # API paths that matched no router are real 404s, not the SPA shell.
+        if full_path == "api" or full_path.startswith("api/"):
+            return JSONResponse(
+                status_code=404,
+                content={"detail": "Not Found"},
+            )
+        return FileResponse(index)
+
+
+serve_frontend(app)

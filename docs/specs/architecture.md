@@ -10,6 +10,6 @@ Monorepo with three workspaces:
 
 Root `package.json` wires `npm run dev`, `npm test`, `npm run seed` with `frontend/` as an npm workspace, identical on Mac/Linux/Windows.
 
-Deployment: Deploys to Render's free plan as a single web service (`render.yaml`): FastAPI serves both the built frontend and the API, runs migrations on startup, and answers at its onrender.com address, with Supabase credentials configured in Render.
+Deployment: Deploys to Render's free plan as a single web service (`render.yaml`, region `frankfurt`, Python 3.12): the build installs the backend with uv and builds the frontend (mapping `SUPABASE_URL`/`SUPABASE_PUBLISHABLE_KEY` onto the `VITE_` names the bundle needs), the start command runs the migrations (`init_db`: schema creation plus attribution columns) and then uvicorn serving both the API and the built frontend (`frontend/dist`, SPA fallback for client routes) at its onrender.com address. `DATABASE_URL` (Supabase Postgres, via the psycopg driver) and the Supabase settings are entered in Render, never written in `render.yaml`; locally `npm start` builds and runs the app the same way. Tests always override `DATABASE_URL` with their own SQLite file.
 
 Communication: frontend → backend JSON over HTTP with Supabase Bearer token. Backend → database (Postgres or SQLite).
