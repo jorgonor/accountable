@@ -19,6 +19,7 @@ function orgSearchText(org: Organization): string {
         org.industry ?? '',
         org.website ?? '',
         org.notes ?? '',
+        org.created_by_email ?? '',
     ].join(' ');
 }
 
@@ -67,6 +68,12 @@ export function OrganizationsPage() {
                 render: (org) => (
                     <span className="truncate">{org.notes ?? '—'}</span>
                 ),
+            },
+            {
+                key: 'created_by',
+                header: 'Created by',
+                sortValue: (org) => (org.created_by_email ?? '').toLowerCase(),
+                render: (org) => org.created_by_email ?? '—',
             },
         ],
         [],

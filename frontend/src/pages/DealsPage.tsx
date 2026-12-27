@@ -119,6 +119,13 @@ export function DealsPage() {
                         ? formatDate(deal.expected_close_date)
                         : '—',
             },
+            {
+                key: 'created_by',
+                header: 'Created by',
+                sortValue: (deal) =>
+                    (deal.created_by_email ?? '').toLowerCase(),
+                render: (deal) => deal.created_by_email ?? '—',
+            },
         ],
         [orgNameById, contactNameById],
     );
@@ -132,6 +139,7 @@ export function DealsPage() {
                     ? (contactNameById.get(deal.contact_id) ?? '')
                     : '',
                 deal.stage,
+                deal.created_by_email ?? '',
             ].join(' '),
         defaultSort: 'name',
     });

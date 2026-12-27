@@ -76,6 +76,14 @@ def test_bearer_token_identifies_the_user(client, auth):
     assert _user_id("alice@example.com") != _user_id("bob@example.com")
 
 
+def test_bearer_token_email_with_multiple_dots(client, auth):
+    # Emails with two dots (e.g. alice.smith@accountable.local) must not be
+    # mistaken for a three-part JWT.
+    resp = _create_org(client, auth("alice.smith@accountable.local"))
+    assert resp.status_code == 201
+    assert resp.json()["created_by_id"] == _user_id("alice.smith@accountable.local")
+
+
 def test_bearer_token_email_is_normalized(client, auth):
     _create_org(client, auth("Alice@Example.com"))
     _create_org(client, auth("alice@example.com"))

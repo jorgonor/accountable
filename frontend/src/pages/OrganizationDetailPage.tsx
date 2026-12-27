@@ -73,6 +73,13 @@ export function OrganizationDetailPage() {
                 header: 'Email',
                 render: (contact) => contact.email ?? '—',
             },
+            {
+                key: 'created_by',
+                header: 'Created by',
+                sortValue: (contact) =>
+                    (contact.created_by_email ?? '').toLowerCase(),
+                render: (contact) => contact.created_by_email ?? '—',
+            },
         ],
         [],
     );
@@ -113,6 +120,13 @@ export function OrganizationDetailPage() {
                         ? formatDate(deal.expected_close_date)
                         : '—',
             },
+            {
+                key: 'created_by',
+                header: 'Created by',
+                sortValue: (deal) =>
+                    (deal.created_by_email ?? '').toLowerCase(),
+                render: (deal) => deal.created_by_email ?? '—',
+            },
         ],
         [],
     );
@@ -124,11 +138,13 @@ export function OrganizationDetailPage() {
                 contact.job_title ?? '',
                 contact.email ?? '',
                 contact.status,
+                contact.created_by_email ?? '',
             ].join(' '),
         defaultSort: 'name',
     });
     const dealTable = useTableState(orgDeals, dealColumns, {
-        searchText: (deal) => [deal.name, deal.stage].join(' '),
+        searchText: (deal) =>
+            [deal.name, deal.stage, deal.created_by_email ?? ''].join(' '),
         defaultSort: 'name',
     });
 
@@ -221,6 +237,14 @@ export function OrganizationDetailPage() {
                     <div>
                         <dt>Notes</dt>
                         <dd>{organization.notes ?? '—'}</dd>
+                    </div>
+                    <div>
+                        <dt>Created by</dt>
+                        <dd>{organization.created_by_email ?? '—'}</dd>
+                    </div>
+                    <div>
+                        <dt>Last updated by</dt>
+                        <dd>{organization.updated_by_email ?? '—'}</dd>
                     </div>
                 </dl>
             </section>

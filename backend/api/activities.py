@@ -15,6 +15,7 @@ from datetime import date, datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, update
 
+from backend.api.attribution import attributed, attributed_many
 from backend.api.search import ilike_any
 from backend.auth import get_current_user
 from backend.database import engine
@@ -73,7 +74,7 @@ def list_activities(
     query = query.order_by(TABLE.c.happened_at.desc(), TABLE.c.created_at.desc())
     with engine.connect() as conn:
         rows = conn.execute(query).mappings().all()
-    return [dict(row) for row in rows]
+    return attributed_many(rows)
 
 
 @router.post("", status_code=201)
@@ -137,7 +138,7 @@ def create_activity(payload: dict, user: dict = Depends(get_current_user)):
         )
         if row is None:
             raise _not_found("Activity")
-    return dict(row)
+    return attributed(row)
 
 
 @router.get("/{activity_id}")
@@ -154,7 +155,7 @@ def get_activity(activity_id: int):
         )
     if row is None:
         raise _not_found("Activity")
-    return dict(row)
+    return attributed(row)
 
 
 @router.patch("/{activity_id}")
@@ -202,7 +203,7 @@ def update_activity(
         )
         if row is None:
             raise _not_found("Activity")
-    return dict(row)
+    return attributed(row)
 
 
 @router.delete("/{activity_id}")
@@ -237,4 +238,4 @@ def delete_activity(activity_id: int, user: dict = Depends(get_current_user)):
         )
         if row is None:
             raise _not_found("Activity")
-    return {"activity": dict(row)}
+    return {"activity": attributed(row)}

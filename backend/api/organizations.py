@@ -15,6 +15,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, update
 
+from backend.api.attribution import attributed, attributed_many
 from backend.api.search import ilike_any
 from backend.auth import get_current_user
 from backend.database import engine
@@ -48,7 +49,7 @@ def list_organizations(search: str | None = Query(default=None)):
     query = query.order_by(TABLE.c.created_at.desc())
     with engine.connect() as conn:
         rows = conn.execute(query).mappings().all()
-    return [dict(row) for row in rows]
+    return attributed_many(rows)
 
 
 @router.post("", status_code=201)
@@ -83,7 +84,7 @@ def create_organization(payload: dict, user: dict = Depends(get_current_user)):
         row = conn.execute(select(TABLE).where(TABLE.c.id == org_id)).mappings().first()
         if row is None:
             raise _not_found("Organization")
-    return dict(row)
+    return attributed(row)
 
 
 @router.get("/{org_id}")
@@ -98,7 +99,7 @@ def get_organization(org_id: int):
         )
     if row is None:
         raise _not_found("Organization")
-    return dict(row)
+    return attributed(row)
 
 
 @router.patch("/{org_id}")
@@ -128,7 +129,7 @@ def update_organization(
         row = conn.execute(select(TABLE).where(TABLE.c.id == org_id)).mappings().first()
         if row is None:
             raise _not_found("Organization")
-    return dict(row)
+    return attributed(row)
 
 
 @router.delete("/{org_id}")
@@ -254,8 +255,8 @@ def delete_organization(org_id: int, user: dict = Depends(get_current_user)):
             raise _not_found("Organization")
 
     return {
-        "organization": dict(org),
-        "contacts": [dict(c) for c in contacts],
-        "deals": [dict(d) for d in deals],
-        "activities": [dict(a) for a in affected_activities],
+        "organization": attributed(org),
+        "contacts": attributed_many(contacts),
+        "deals": attributed_many(deals),
+        "activities": attributed_many(affected_activities),
     }

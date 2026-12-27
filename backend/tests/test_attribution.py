@@ -175,6 +175,89 @@ def test_soft_delete_cascade_records_updated_by(client, auth):
             assert rows[0]["updated_by_id"] == bob_id
 
 
+def test_emails_are_exposed_and_track_updates(client, auth):
+    org = _org(client, auth)
+    contact = _contact(client, auth, org["id"])
+    deal = _deal(client, auth, org["id"], contact["id"])
+    activity = _activity(client, auth, contact_id=contact["id"])
+
+    for record in (org, contact, deal, activity):
+        assert record["created_by_email"] == "a@x.com"
+        assert record["updated_by_email"] == "a@x.com"
+
+    # List and get-one responses carry the emails too.
+    listed = client.get("/api/organizations").json()
+    assert [o for o in listed if o["id"] == org["id"]][0][
+        "created_by_email"
+    ] == "a@x.com"
+    fetched = client.get(f"/api/deals/{deal['id']}").json()
+    assert fetched["created_by_email"] == "a@x.com"
+    assert fetched["updated_by_email"] == "a@x.com"
+
+    # An update by a second user changes only the updater email.
+    bob = auth("bob@x.com")
+    _touch(client, auth, "bob@x.com")
+    resp = client.patch(
+        f"/api/organizations/{org['id']}", json={"industry": "Tech"}, headers=bob
+    )
+    assert resp.json()["created_by_email"] == "a@x.com"
+    assert resp.json()["updated_by_email"] == "bob@x.com"
+
+    resp = client.patch(
+        f"/api/activities/{activity['id']}", json={"done": True}, headers=bob
+    )
+    assert resp.json()["created_by_email"] == "a@x.com"
+    assert resp.json()["updated_by_email"] == "bob@x.com"
+
+    fetched = client.get(f"/api/contacts/{contact['id']}").json()
+    assert fetched["created_by_email"] == "a@x.com"
+    assert fetched["updated_by_email"] == "a@x.com"
+
+
+def test_dashboard_activity_rows_carry_attribution_emails(client, auth):
+    org = _org(client, auth)
+    contact = _contact(client, auth, org["id"])
+    activity = _activity(client, auth, contact_id=contact["id"])
+
+    resp = client.post(
+        "/api/activities",
+        json={
+            "contact_id": contact["id"],
+            "type": "call",
+            "description": "follow up soon",
+            "follow_up_date": "2999-01-01",
+        },
+        headers=auth("a@x.com"),
+    )
+    assert resp.status_code == 201
+    follow_up = resp.json()
+    assert follow_up["created_by_email"] == "a@x.com"
+
+    # Bob edits both activities: dashboard rows show creator + updater emails.
+    bob = auth("bob@x.com")
+    _touch(client, auth, "bob@x.com")
+    client.patch(f"/api/activities/{activity['id']}", json={"done": True}, headers=bob)
+    client.patch(
+        f"/api/activities/{follow_up['id']}",
+        json={"description": "follow up soon (edited)"},
+        headers=bob,
+    )
+
+    dashboard = client.get("/api/dashboard").json()
+    recent = [a for a in dashboard["recent_activities"] if a["id"] == activity["id"]]
+    assert recent[0]["created_by_email"] == "a@x.com"
+    assert recent[0]["updated_by_email"] == "bob@x.com"
+
+    upcoming = [
+        a for a in dashboard["upcoming_follow_ups"] if a["id"] == follow_up["id"]
+    ]
+    assert upcoming[0]["created_by_email"] == "a@x.com"
+    assert upcoming[0]["updated_by_email"] == "bob@x.com"
+    assert dashboard["overdue_follow_ups"] == [] or all(
+        "created_by_email" in a for a in dashboard["overdue_follow_ups"]
+    )
+
+
 def test_restore_records_updated_by(client, auth):
     org = _org(client, auth)
     client.delete(f"/api/organizations/{org['id']}", headers=auth("a@x.com"))

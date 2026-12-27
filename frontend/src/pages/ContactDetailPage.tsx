@@ -219,6 +219,14 @@ export function ContactDetailPage() {
                         <dt>Main contact on deals</dt>
                         <dd>{formatNumber(mainDealCount)}</dd>
                     </div>
+                    <div>
+                        <dt>Created by</dt>
+                        <dd>{person.created_by_email ?? '—'}</dd>
+                    </div>
+                    <div>
+                        <dt>Last updated by</dt>
+                        <dd>{person.updated_by_email ?? '—'}</dd>
+                    </div>
                 </dl>
             </section>
 

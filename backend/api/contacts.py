@@ -13,6 +13,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, update
 
+from backend.api.attribution import attributed, attributed_many
 from backend.api.search import ilike_any
 from backend.auth import get_current_user
 from backend.database import engine
@@ -56,7 +57,7 @@ def list_contacts(
     query = query.order_by(TABLE.c.created_at.desc())
     with engine.connect() as conn:
         rows = conn.execute(query).mappings().all()
-    return [dict(row) for row in rows]
+    return attributed_many(rows)
 
 
 @router.post("", status_code=201)
@@ -115,7 +116,7 @@ def create_contact(payload: dict, user: dict = Depends(get_current_user)):
         )
         if row is None:
             raise _not_found("Contact")
-    return dict(row)
+    return attributed(row)
 
 
 @router.get("/{contact_id}")
@@ -132,7 +133,7 @@ def get_contact(contact_id: int):
         )
     if row is None:
         raise _not_found("Contact")
-    return dict(row)
+    return attributed(row)
 
 
 @router.patch("/{contact_id}")
@@ -174,7 +175,7 @@ def update_contact(
         )
         if row is None:
             raise _not_found("Contact")
-    return dict(row)
+    return attributed(row)
 
 
 @router.delete("/{contact_id}")
@@ -231,4 +232,4 @@ def delete_contact(contact_id: int, user: dict = Depends(get_current_user)):
         )
         if row is None:
             raise _not_found("Contact")
-    return {"contact": dict(row)}
+    return {"contact": attributed(row)}

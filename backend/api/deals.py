@@ -22,6 +22,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, update
 
+from backend.api.attribution import attributed, attributed_many
 from backend.api.search import ilike_any
 from backend.auth import get_current_user
 from backend.database import engine
@@ -131,7 +132,7 @@ def list_deals(search: str | None = Query(default=None)):
     query = query.order_by(TABLE.c.stage, TABLE.c.position, TABLE.c.created_at.desc())
     with engine.connect() as conn:
         rows = conn.execute(query).mappings().all()
-    return [dict(row) for row in rows]
+    return attributed_many(rows)
 
 
 @router.post("", status_code=201)
@@ -230,7 +231,7 @@ def create_deal(payload: dict, user: dict = Depends(get_current_user)):
         )
         if row is None:
             raise _not_found("Deal")
-    return dict(row)
+    return attributed(row)
 
 
 @router.get("/{deal_id}")
@@ -245,7 +246,7 @@ def get_deal(deal_id: int):
         )
     if row is None:
         raise _not_found("Deal")
-    return dict(row)
+    return attributed(row)
 
 
 def _parse_update_fields(payload: dict) -> dict:
@@ -382,7 +383,7 @@ def update_deal(deal_id: int, payload: dict, user: dict = Depends(get_current_us
         )
         if row is None:
             raise _not_found("Deal")
-    return dict(row)
+    return attributed(row)
 
 
 @router.delete("/{deal_id}")
@@ -420,4 +421,4 @@ def delete_deal(deal_id: int, user: dict = Depends(get_current_user)):
         )
         if deal is None:
             raise _not_found("Deal")
-    return {"deal": dict(deal)}
+    return {"deal": attributed(deal)}

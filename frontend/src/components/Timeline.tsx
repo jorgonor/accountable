@@ -2,6 +2,7 @@
 // Activities are editable and deletable; a checkbox marks follow-ups done.
 
 import type { Activity } from '../types';
+import { formatActivityAttribution } from '../lib/attribution';
 import { activityTypeLabel } from '../lib/constants';
 import { formatDateTime, formatDate } from '../lib/format';
 import { Badge } from './Badge';
@@ -97,6 +98,15 @@ export function Timeline({
                                 Follow-up: {formatDate(activity.follow_up_date)}
                             </span>
                         )}
+                        {(() => {
+                            const attribution =
+                                formatActivityAttribution(activity);
+                            return attribution ? (
+                                <span className="timeline-attribution">
+                                    {attribution}
+                                </span>
+                            ) : null;
+                        })()}
                     </div>
                 </li>
             ))}

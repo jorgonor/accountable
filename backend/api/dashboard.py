@@ -14,6 +14,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 
+from backend.api.attribution import attributed, email_map_for
 from backend.auth import get_current_user
 from backend.database import engine
 from backend import models
@@ -142,11 +143,22 @@ def get_dashboard():
             .all()
         )
 
+    upcoming_follow_ups = [dict(row) for row in upcoming_rows]
+    overdue_follow_ups = [dict(row) for row in overdue_rows]
+    # One users query resolves attribution emails for all three lists.
+    email_map = email_map_for(
+        [*recent_activities, *upcoming_follow_ups, *overdue_follow_ups]
+    )
+
     return {
         "won_revenue_by_month": won_revenue_by_month,
         "open_pipeline_expected_value_cents": open_pipeline_expected_value_cents,
         "funnel_by_stage": funnel_by_stage,
-        "recent_activities": recent_activities,
-        "upcoming_follow_ups": [dict(row) for row in upcoming_rows],
-        "overdue_follow_ups": [dict(row) for row in overdue_rows],
+        "recent_activities": [attributed(row, email_map) for row in recent_activities],
+        "upcoming_follow_ups": [
+            attributed(row, email_map) for row in upcoming_follow_ups
+        ],
+        "overdue_follow_ups": [
+            attributed(row, email_map) for row in overdue_follow_ups
+        ],
     }

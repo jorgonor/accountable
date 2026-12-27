@@ -91,6 +91,13 @@ export function ContactsPage() {
                     </Badge>
                 ),
             },
+            {
+                key: 'created_by',
+                header: 'Created by',
+                sortValue: (contact) =>
+                    (contact.created_by_email ?? '').toLowerCase(),
+                render: (contact) => contact.created_by_email ?? '—',
+            },
         ],
         [orgNameById],
     );
@@ -104,6 +111,7 @@ export function ContactsPage() {
                 contact.job_title ?? '',
                 orgNameById.get(contact.organization_id) ?? '',
                 contact.status,
+                contact.created_by_email ?? '',
             ].join(' '),
         defaultSort: 'name',
     });

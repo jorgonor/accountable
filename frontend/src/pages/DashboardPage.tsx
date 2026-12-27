@@ -12,6 +12,7 @@ import {
 } from '../lib/api';
 import { useResource, type ResourceState } from '../lib/hooks';
 import { isOpenStage } from '../lib/constants';
+import { formatActivityAttribution } from '../lib/attribution';
 import { isDealLate } from '../lib/deals';
 import {
     formatCurrency,
@@ -182,6 +183,10 @@ function RecentActivity({
                     contactNameById,
                     orgNameById,
                 );
+                const attribution = formatActivityAttribution(activity);
+                const metaLine = [meta, attribution]
+                    .filter(Boolean)
+                    .join(' · ');
                 const tone = isStageChange(activity)
                     ? 'sea'
                     : activity.type === 'note'
@@ -195,8 +200,8 @@ function RecentActivity({
                             <div className="activity-who">
                                 {activity.description}
                             </div>
-                            {meta && (
-                                <div className="activity-meta">{meta}</div>
+                            {metaLine && (
+                                <div className="activity-meta">{metaLine}</div>
                             )}
                         </div>
                         <div className="activity-when">
@@ -261,15 +266,20 @@ function FollowUps({
                                 contactNameById,
                                 orgNameById,
                             );
+                            const attribution =
+                                formatActivityAttribution(activity);
+                            const metaLine = [meta, attribution]
+                                .filter(Boolean)
+                                .join(' · ');
                             return (
                                 <li key={activity.id} className="followup-item">
                                     <div className="followup-body">
                                         <div className="followup-who">
                                             {activity.description}
                                         </div>
-                                        {meta && (
+                                        {metaLine && (
                                             <div className="followup-meta">
-                                                {meta}
+                                                {metaLine}
                                             </div>
                                         )}
                                     </div>
@@ -317,6 +327,11 @@ function FollowUps({
                                 contactNameById,
                                 orgNameById,
                             );
+                            const attribution =
+                                formatActivityAttribution(activity);
+                            const metaLine = [meta, attribution]
+                                .filter(Boolean)
+                                .join(' · ');
                             return (
                                 <li
                                     key={activity.id}
@@ -326,9 +341,9 @@ function FollowUps({
                                         <div className="followup-who">
                                             {activity.description}
                                         </div>
-                                        {meta && (
+                                        {metaLine && (
                                             <div className="followup-meta">
-                                                {meta}
+                                                {metaLine}
                                             </div>
                                         )}
                                     </div>

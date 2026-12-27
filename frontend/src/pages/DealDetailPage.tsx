@@ -24,6 +24,89 @@ import { ActivityForm } from '../components/forms/ActivityForm';
 import { DealForm } from '../components/forms/DealForm';
 import type { Activity, Deal } from '../types';
 
+function DealDetailsCard({
+    record,
+    organization,
+    mainContact,
+}: {
+    record: Deal;
+    organization: { id: number; name: string } | null;
+    mainContact: { id: number; name: string } | null;
+}) {
+    return (
+        <section className="card" aria-label="Deal details">
+            <dl className="detail-grid">
+                <div>
+                    <dt>Stage</dt>
+                    <dd>
+                        <Badge tone={stageTone(record.stage)}>
+                            {stageLabel(record.stage)}
+                        </Badge>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Organization</dt>
+                    <dd>
+                        {organization ? (
+                            <Link to={`/organizations/${organization.id}`}>
+                                {organization.name}
+                            </Link>
+                        ) : (
+                            '—'
+                        )}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Main contact</dt>
+                    <dd>
+                        {mainContact ? (
+                            <Link to={`/contacts/${mainContact.id}`}>
+                                {mainContact.name}
+                            </Link>
+                        ) : (
+                            '—'
+                        )}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Value</dt>
+                    <dd className="num">
+                        {formatCurrency(record.value_cents)}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Probability of close</dt>
+                    <dd className="num">{formatPercent(record.probability)}</dd>
+                </div>
+                <div>
+                    <dt>Expected close date</dt>
+                    <dd className="num">
+                        {record.expected_close_date
+                            ? formatDate(record.expected_close_date)
+                            : '—'}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Actual close date</dt>
+                    <dd className="num">
+                        {record.actual_close_date
+                            ? formatDate(record.actual_close_date)
+                            : '—'}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Created by</dt>
+                    <dd>{record.created_by_email ?? '—'}</dd>
+                </div>
+                <div>
+                    <dt>Last updated by</dt>
+                    <dd>{record.updated_by_email ?? '—'}</dd>
+                </div>
+            </dl>
+        </section>
+    );
+}
+
 export function DealDetailPage() {
     const { id } = useParams<{ id: string }>();
     const dealId = Number(id);
@@ -168,70 +251,11 @@ export function DealDetailPage() {
                 </div>
             )}
 
-            <section className="card" aria-label="Deal details">
-                <dl className="detail-grid">
-                    <div>
-                        <dt>Stage</dt>
-                        <dd>
-                            <Badge tone={stageTone(record.stage)}>
-                                {stageLabel(record.stage)}
-                            </Badge>
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Organization</dt>
-                        <dd>
-                            {organization ? (
-                                <Link to={`/organizations/${organization.id}`}>
-                                    {organization.name}
-                                </Link>
-                            ) : (
-                                '—'
-                            )}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Main contact</dt>
-                        <dd>
-                            {mainContact ? (
-                                <Link to={`/contacts/${mainContact.id}`}>
-                                    {mainContact.name}
-                                </Link>
-                            ) : (
-                                '—'
-                            )}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Value</dt>
-                        <dd className="num">
-                            {formatCurrency(record.value_cents)}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Probability of close</dt>
-                        <dd className="num">
-                            {formatPercent(record.probability)}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Expected close date</dt>
-                        <dd className="num">
-                            {record.expected_close_date
-                                ? formatDate(record.expected_close_date)
-                                : '—'}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Actual close date</dt>
-                        <dd className="num">
-                            {record.actual_close_date
-                                ? formatDate(record.actual_close_date)
-                                : '—'}
-                        </dd>
-                    </div>
-                </dl>
-            </section>
+            <DealDetailsCard
+                record={record}
+                organization={organization}
+                mainContact={mainContact}
+            />
 
             <section aria-labelledby="deal-timeline-heading">
                 <div className="section-head">

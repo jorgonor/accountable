@@ -148,7 +148,7 @@ def _test_auth_email(token: str | None) -> str:
     """
     if not token:
         return DEFAULT_TEST_USER_EMAIL
-    if token.count(".") == 2:
+    if token.count(".") == 2 and "@" not in token:
         email = _jwt_payload_email(token)
         if email:
             return email
