@@ -140,6 +140,44 @@ test.describe('Pipeline board (criterion 4)', () => {
         await expect(newCards.nth(1)).toContainText('Acme training');
     });
 
+    test('a card dropped on the separator after another card lands after it', async ({
+        page,
+    }) => {
+        await page.goto('/pipeline');
+
+        // The New column holds Acme training above Globex consulting. Between
+        // and around the cards are drop separators at least 12px high, so
+        // aiming between cards lands on a separator, not on a card.
+        const newCards = column(page, 'new').locator('.pipeline-card');
+        await expect(newCards).toHaveCount(2);
+        await expect(newCards.first()).toContainText('Acme training');
+        await expect(newCards.nth(1)).toContainText('Globex consulting');
+
+        const trailingSeparator = page.getByTestId(
+            'pipeline-drop-separator-new-2',
+        );
+        await expect(trailingSeparator).toBeVisible();
+        const box = await trailingSeparator.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.height).toBeGreaterThanOrEqual(12);
+
+        // Drag Acme training onto the separator below Globex consulting: it
+        // lands after Globex, and stays there after a refresh. Scroll the
+        // separator into view first: scrolling while the mouse button is
+        // down cancels the native drag.
+        await trailingSeparator.scrollIntoViewIfNeeded();
+        await page
+            .locator('.pipeline-card', { hasText: 'Acme training' })
+            .dragTo(trailingSeparator);
+
+        await expect(newCards.first()).toContainText('Globex consulting');
+        await expect(newCards.nth(1)).toContainText('Acme training');
+
+        await page.reload();
+        await expect(newCards.first()).toContainText('Globex consulting');
+        await expect(newCards.nth(1)).toContainText('Acme training');
+    });
+
     test('the board and column totals change as soon as a card moves', async ({
         page,
     }) => {

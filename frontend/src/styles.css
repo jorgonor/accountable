@@ -1445,8 +1445,11 @@ td.actions-col {
 .pipeline-column-deals {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px 12px 14px;
+    /* No flex gap: the drop separators between cards provide the spacing, so
+       every gap is a real drop target at its own position instead of dead
+       space that belongs to the column (which appended to the end). The
+       first/last separators also provide the top/bottom inset. */
+    padding: 0 12px;
     min-height: 120px;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -1455,6 +1458,38 @@ td.actions-col {
 .pipeline-column-deals.pipeline-column-dragover {
     background: #eef6f8;
     border-radius: var(--radius);
+}
+
+/* Drop zone before the first card, between each pair of cards, and after the
+   last card. 12px high so aiming between cards lands on the separator, not
+   on the card above or below it. Invisible until a drag is in progress,
+   then a faint line shows where cards can be dropped; the hovered
+   separator (the insertion point) is highlighted. Size never changes
+   during a drag, so cards do not shift under the pointer. */
+.pipeline-drop-separator {
+    flex: 0 0 12px;
+    position: relative;
+    border-radius: 999px;
+}
+
+.pipeline-drop-separator::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 3px;
+    margin-top: -1.5px;
+    border-radius: 999px;
+    background: transparent;
+}
+
+.pipeline-column-dragging .pipeline-drop-separator::after {
+    background: var(--line);
+}
+
+.pipeline-column-dragging .pipeline-drop-separator-active::after {
+    background: var(--cerulean);
 }
 
 .pipeline-column-empty {
@@ -1635,6 +1670,12 @@ html[data-theme='dark'] .modal-overlay {
 
 html[data-theme='dark'] .pipeline-column-deals.pipeline-column-dragover {
     background: #12232e;
+}
+
+html[data-theme='dark']
+    .pipeline-column-dragging
+    .pipeline-drop-separator-active::after {
+    background: #38b6d9;
 }
 
 html[data-theme='dark'] .pipeline-card-late {

@@ -300,6 +300,101 @@ describe('pipeline board', () => {
         expect(patchBodyFor(fetchMock, 1).position).toBe(2);
     });
 
+    test('dropping on the separator between cards inserts between them', async () => {
+        const a = deal({ id: 1, name: 'A', stage: 'new', position: 1 });
+        const b = deal({ id: 2, name: 'B', stage: 'new', position: 2 });
+        const c = deal({ id: 3, name: 'C', stage: 'new', position: 3 });
+        const fetchMock = await renderBoard(columns({ new: [a, b, c] }), {
+            'PATCH /deals/3': { ...c, position: 2 },
+        });
+
+        // One separator before the first card, between each pair, and after
+        // the last card.
+        for (const index of [0, 1, 2, 3]) {
+            expect(
+                screen.getByTestId(`pipeline-drop-separator-new-${index}`),
+            ).toBeDefined();
+        }
+
+        // Drag C onto the separator between A and B: it lands between them,
+        // not before A (as a drop on A would) and not at the column end (as
+        // a drop on the column background would).
+        fireEvent.dragStart(card(3));
+        fireEvent.dragOver(screen.getByTestId('pipeline-drop-separator-new-1'));
+        fireEvent.drop(screen.getByTestId('pipeline-drop-separator-new-1'));
+
+        await waitFor(() =>
+            expect(cardNamesInColumn('new')).toEqual(['A', 'C', 'B']),
+        );
+        expect(patchBodyFor(fetchMock, 3).position).toBe(2);
+        expect(patchBodyFor(fetchMock, 3).stage).toBe('new');
+    });
+
+    test('dropping on the separator between cards in another column inserts there', async () => {
+        const a = deal({
+            id: 1,
+            name: 'A',
+            stage: 'new',
+            probability: 10,
+        });
+        const x = deal({
+            id: 8,
+            name: 'X',
+            stage: 'qualified',
+            probability: 25,
+        });
+        const y = deal({
+            id: 9,
+            name: 'Y',
+            stage: 'qualified',
+            probability: 25,
+        });
+        vi.spyOn(window, 'prompt').mockReturnValue('25');
+        const fetchMock = await renderBoard(
+            columns({ new: [a], qualified: [x, y] }),
+            {
+                'PATCH /deals/1': {
+                    ...a,
+                    stage: 'qualified',
+                    position: 2,
+                },
+            },
+        );
+
+        // Separator 1 in Qualified is between X and Y.
+        fireEvent.dragStart(card(1));
+        fireEvent.dragOver(
+            screen.getByTestId('pipeline-drop-separator-qualified-1'),
+        );
+        fireEvent.drop(
+            screen.getByTestId('pipeline-drop-separator-qualified-1'),
+        );
+
+        await waitFor(() =>
+            expect(cardNamesInColumn('qualified')).toEqual(['X', 'A', 'Y']),
+        );
+        const body = patchBodyFor(fetchMock, 1);
+        expect(body.stage).toBe('qualified');
+        expect(body.position).toBe(2);
+    });
+
+    test('dropping on the last separator appends to the end of the column', async () => {
+        const a = deal({ id: 1, name: 'A', stage: 'new', position: 1 });
+        const b = deal({ id: 2, name: 'B', stage: 'new', position: 2 });
+        const c = deal({ id: 3, name: 'C', stage: 'new', position: 3 });
+        const fetchMock = await renderBoard(columns({ new: [a, b, c] }), {
+            'PATCH /deals/1': { ...a, position: 3 },
+        });
+
+        fireEvent.dragStart(card(1));
+        fireEvent.drop(screen.getByTestId('pipeline-drop-separator-new-3'));
+
+        await waitFor(() =>
+            expect(cardNamesInColumn('new')).toEqual(['B', 'C', 'A']),
+        );
+        expect(patchBodyFor(fetchMock, 1).position).toBe(3);
+    });
+
     test('the add-deal form lists main contacts for the chosen organization', async () => {
         const a = deal({ id: 1, name: 'A', stage: 'new' });
         const org2 = { ...org, id: 2, name: 'Globex' };
