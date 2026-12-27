@@ -6,6 +6,9 @@
 # and entered in Render — never written in this file. The build maps the
 # last two onto the VITE_-prefixed names the frontend bundle is compiled
 # with, so the same three values work for local `npm start` too.
+# If SUPABASE_URL is skipped or mistyped the backend refuses to start
+# (fail closed outside test mode), so the deploy fails its health check
+# rather than serving an unauthenticated API.
 services:
     - type: web
       name: accountable

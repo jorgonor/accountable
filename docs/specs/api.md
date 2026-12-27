@@ -2,7 +2,7 @@
 
 Part of the Accountable spec. The index is in `docs/spec.md`.
 
-Endpoints (all JSON; authentication required via Supabase JWT or test auth; list endpoints support `?search=`, `?sort=`, `?status=` where applicable):
+Endpoints (all JSON; authentication required via Supabase JWT, or test auth in test mode only — outside test mode an unconfigured Supabase refuses startup and every request with 401; list endpoints support `?search=`, `?sort=`, `?status=` where applicable):
 
 | Method | Path | Purpose |
 |---|---|---|

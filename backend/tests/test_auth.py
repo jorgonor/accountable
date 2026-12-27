@@ -13,12 +13,15 @@ import time
 from types import SimpleNamespace
 
 import jwt as pyjwt
+import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi.testclient import TestClient
 
 import backend.auth
-from backend.auth import DEFAULT_TEST_USER_EMAIL
+from backend.auth import DEFAULT_TEST_USER_EMAIL, require_supabase_configured
 from backend.database import engine
 from backend import models
+from backend.main import app
 
 # HMAC signing secrets for the Supabase-path tests, generated at runtime
 # (like the ES256 key below) so no secret-like literal sits in the source.
@@ -102,6 +105,65 @@ def test_testing_flag_wins_over_supabase_configuration(client, auth, monkeypatch
     resp = _create_org(client)
     assert resp.status_code == 201
     assert resp.json()["created_by_id"] == _user_id(DEFAULT_TEST_USER_EMAIL)
+
+
+def _unconfigured_outside_test_mode(monkeypatch):
+    """Non-test mode with no Supabase settings at all (e.g. a skipped Render
+    prompt): the .env loaded at import may supply values, so remove both."""
+    monkeypatch.setenv("ACCOUNTABLE_ENV", "")
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_JWT_SECRET", raising=False)
+
+
+def test_unconfigured_outside_test_mode_refuses_every_request(client, monkeypatch):
+    # Fail closed: no token, a bare-email Bearer, and an unsigned JWT-like
+    # token are all refused — none of them may resolve to a user, and no
+    # record may be created.
+    _unconfigured_outside_test_mode(monkeypatch)
+
+    assert client.get("/api/organizations").status_code == 401
+    assert _create_org(client).status_code == 401
+    assert (
+        _create_org(client, {"Authorization": "Bearer alice@example.com"}).status_code
+        == 401
+    )
+    unsigned = _unsigned_jwt({"email": "alice@example.com"})
+    resp = _create_org(client, {"Authorization": f"Bearer {unsigned}"})
+    assert resp.status_code == 401
+    detail = resp.json()["detail"]
+    assert "error" in detail and "fix" in detail
+    assert _users_by_email() == {}
+
+
+def test_unconfigured_outside_test_mode_refuses_to_start(monkeypatch):
+    _unconfigured_outside_test_mode(monkeypatch)
+    with pytest.raises(RuntimeError, match="Supabase is not configured"):
+        require_supabase_configured()
+
+
+def test_startup_fails_when_unconfigured_outside_test_mode(monkeypatch):
+    # The lifespan guard runs before init_db/seed: entering the app raises
+    # instead of serving, so /api/health can never mask the misconfiguration.
+    _unconfigured_outside_test_mode(monkeypatch)
+    with pytest.raises(RuntimeError, match="Supabase is not configured"):
+        with TestClient(app, raise_server_exceptions=True):
+            pass
+
+
+def test_startup_guard_allows_test_mode_and_configured_supabase(monkeypatch):
+    # Test mode needs no secrets (pytest/e2e set ACCOUNTABLE_ENV=test).
+    monkeypatch.setenv("ACCOUNTABLE_ENV", "test")
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_JWT_SECRET", raising=False)
+    require_supabase_configured()
+
+    # Configured outside test mode (either verification route) also passes.
+    monkeypatch.setenv("ACCOUNTABLE_ENV", "")
+    monkeypatch.setenv("SUPABASE_URL", "https://project.test")
+    require_supabase_configured()
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", _HS256_SECRET)
+    require_supabase_configured()
 
 
 def test_supabase_mode_requires_a_token(client, monkeypatch):

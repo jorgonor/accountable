@@ -6,8 +6,11 @@ inserted on first start / new database (skipped in test mode so tests manage
 their own data).
 
 Every /api route except /api/health requires authentication: a Supabase access
-token (verified per ``backend/auth.py``) or, in test mode / when Supabase is
-not configured, the test auth fallback.
+token (verified per ``backend/auth.py``) or, in test mode only
+(``ACCOUNTABLE_ENV=test``), the test auth fallback. Outside test mode the
+service refuses to start when Supabase is not configured, so a skipped
+setting fails the deploy instead of exposing an open API behind a healthy
+``/api/health``.
 """
 
 import os
@@ -27,12 +30,16 @@ from backend.api.organizations import router as organizations_router
 from backend.api.pipeline import router as pipeline_router
 from backend.api.recycle_bin import router as recycle_bin_router
 from backend.api.search import router as search_router
+from backend.auth import require_supabase_configured
 from backend.database import init_db, is_testing
 from backend.seed import seed_if_empty
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Fail closed before anything is served or seeded: a non-test deployment
+    # without Supabase settings must not come up unauthenticated.
+    require_supabase_configured()
     init_db()
     if not is_testing():
         seed_if_empty()

@@ -2,7 +2,8 @@
 description: Reviews changes on a branch with docs/REVIEW.md and reports findings by severity
 mode: subagent
 # model: google/gemini-flash-lite-latest
-model: opencode/nemotron-3.5-super-vl-free
+# model: opencode/nemotron-3.5-super-vl-free
+model: opencode/muse-ember-1.1-free
 permissions:
   - action: edit
     resource: "*"

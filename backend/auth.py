@@ -8,12 +8,19 @@ and the user's email is taken from the token's claims, never from the request
 body. The email is find-or-created in the local ``users`` table, so the first
 time a Supabase user is seen in our system records when that happened.
 
-Tests and offline development: when the testing flag is set
-(``ACCOUNTABLE_ENV=test``) or Supabase is not configured at all, the test auth
-fallback identifies the user from the Bearer token — a JWT-like token is
-decoded (unverified) for its ``email`` claim, any other token is taken as the
-email itself — and a request without a token gets the default test user. Tests
-never touch Supabase and need no secrets.
+Tests only: when the testing flag is set (``ACCOUNTABLE_ENV=test``, as pytest
+and the e2e harness set it), the test auth fallback identifies the user from
+the Bearer token — a JWT-like token is decoded (unverified) for its ``email``
+claim, any other token is taken as the email itself — and a request without a
+token gets the default test user. Tests never touch Supabase and need no
+secrets.
+
+Fail closed outside test mode: test auth is never available merely because
+Supabase is unconfigured. A non-test deployment without ``SUPABASE_URL`` (or
+``SUPABASE_JWT_SECRET`` for legacy projects) refuses to start (see
+``require_supabase_configured``, called from the app lifespan) and, if it is
+reached anyway, every request is refused with 401 — a skipped or mistyped
+setting must never turn the API into an unauthenticated one.
 """
 
 import base64
@@ -96,12 +103,32 @@ def _select_user(conn, email: str):
 
 
 def _use_test_auth() -> bool:
-    """Test auth when the testing flag is set or Supabase is not configured."""
-    return is_testing() or not _supabase_configured()
+    """Test auth only in test mode — never as a fallback for missing config."""
+    return is_testing()
 
 
 def _supabase_configured() -> bool:
-    return bool(os.getenv("SUPABASE_URL") or os.getenv("SUPABASE_JWT_SECRET"))
+    return bool(
+        (os.getenv("SUPABASE_URL") or "").strip()
+        or (os.getenv("SUPABASE_JWT_SECRET") or "").strip()
+    )
+
+
+def require_supabase_configured() -> None:
+    """Refuse to start a non-test deployment without Supabase configured.
+
+    Called at startup (``backend/main.py`` lifespan) so a misconfigured
+    deployment fails loudly — the process exits and ``/api/health`` never
+    answers — instead of serving an unauthenticated API that looks healthy.
+    Test mode is exempt: it uses the test auth fallback and needs no secrets.
+    """
+    if is_testing() or _supabase_configured():
+        return
+    raise RuntimeError(
+        "Supabase is not configured: set SUPABASE_URL (current projects) or "
+        "SUPABASE_JWT_SECRET (legacy projects) to verify tokens, or set "
+        "ACCOUNTABLE_ENV=test to run with the test auth fallback."
+    )
 
 
 def _bearer_token(request: Request) -> str | None:
@@ -148,6 +175,14 @@ def _jwt_payload_email(token: str) -> str | None:
 
 def _supabase_auth_email(token: str | None) -> str:
     """The user email a production Bearer token identifies, or 401."""
+    if not _supabase_configured():
+        # Fail closed: without verification settings there is no safe way to
+        # identify a user, and no request may fall back to test auth here
+        # (test mode never reaches this path — see get_current_user).
+        raise _unauthorized(
+            "Authentication is not configured",
+            "Set SUPABASE_URL or SUPABASE_JWT_SECRET on the server.",
+        )
     if not token:
         raise _unauthorized("Authentication required", "Sign in to continue.")
     try:
@@ -169,15 +204,15 @@ def _decode_supabase_token(token: str) -> dict:
     token's signing key is fetched from the project's JWKS endpoint
     (ES256/RS256, current projects). Expiration is always verified.
     """
-    secret = os.getenv("SUPABASE_JWT_SECRET")
+    secret = (os.getenv("SUPABASE_JWT_SECRET") or "").strip()
     if secret:
         return jwt.decode(
             token, secret, algorithms=["HS256"], options={"verify_aud": False}
         )
-    supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
+    supabase_url = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
     if not supabase_url:
-        # Unreachable through get_current_user: no configuration means test
-        # auth. Kept as a guard for direct calls.
+        # Unreachable through _supabase_auth_email, which refuses unconfigured
+        # deployments with a 401 first. Kept as a guard for direct calls.
         raise ValueError("Supabase is not configured")
     jwks_url = f"{supabase_url}/auth/v1/.well-known/jwks.json"
     signing_key = _jwks_client(jwks_url).get_signing_key_from_jwt(token)

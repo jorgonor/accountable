@@ -4,10 +4,12 @@
 // - Supabase mode: with VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY
 //   set, signing in goes through Supabase Auth (email + password) and the
 //   returned access token is the Bearer token the API client attaches.
-// - Test mode: without those settings the backend's test auth fallback
-//   identifies the user from the Bearer token itself, so a session's token
-//   is simply the user's email. Tests and offline development use this mode;
-//   they never touch Supabase.
+// - Test mode: without those settings the session token is simply the
+//   user's email, which only a test-mode backend (`ACCOUNTABLE_ENV=test`)
+//   accepts via its test auth fallback. Tests and offline development use
+//   this mode; they never touch Supabase. A configured production backend
+//   refuses such tokens — test auth is never a fallback for a backend that
+//   is missing its Supabase settings.
 //
 // The session lives in localStorage (key accountable-session) and survives
 // reloads. App follows it through useSession(): signed out it shows the sign
@@ -81,9 +83,9 @@ export function isSupabaseConfigured(): boolean {
 }
 
 // Signs in and remembers the session. In Supabase mode the password goes to
-// Supabase Auth; in test mode any password works, because the backend's test
-// auth fallback takes the user from the Bearer token (tests never use real
-// credentials and never touch Supabase).
+// Supabase Auth; in test mode any password works, because a test-mode
+// backend's test auth fallback takes the user from the Bearer token (tests
+// never use real credentials and never touch Supabase).
 export async function signIn(
     email: string,
     password: string,
