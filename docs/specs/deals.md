@@ -2,10 +2,10 @@
 
 Part of the Accountable spec. The index is in `docs/spec.md`.
 
-- Table: search, sort, add, edit, delete per row.
+- Table: search, sort, add, edit, delete per row. Each row shows the creator's email for that deal only (never the last updater).
 - Fields: name, organization, main contact, stage, value (US dollars), probability of close, expected or actual close date.
 - A deal still open after its expected close date stands out, in the table and on its pipeline card.
-- Open a deal to see its details and its timeline.
+- Open a deal to see its details, its creator and last updater emails, and its timeline. Timeline activities follow the activity attribution rule in [activities.md](activities.md).
 
 ## Stage probabilities
 

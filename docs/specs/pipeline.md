@@ -8,3 +8,4 @@ Part of the Accountable spec. The index is in `docs/spec.md`.
 - A new deal can be added straight into a column, starting at that stage. The form's main-contact dropdown lists the contacts of the chosen organization (contacts are loaded from the API; new contacts are created on the contacts list).
 - Board total value and expected revenue shown; each column shows its own; figures update immediately when a card moves.
 - Changing stage updates the deal's probability to the stage default, adds a timeline entry ("Moved from X to Y"), and that entry appears in the deal timeline and dashboard recent activity.
+- User attribution is not shown on the pipeline board or its cards: no creator or last-updater email appears anywhere on this page. Attribution for a stage change is shown only on the resulting timeline activity, in the deal timeline and in dashboard Recent activity (see [activities.md](activities.md)).

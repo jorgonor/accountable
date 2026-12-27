@@ -6,7 +6,7 @@ The whole product, as it stands with multi-user sign-in, global search, and depl
 
 A small business keeps track of its customers and sales in spreadsheets, inboxes and people's heads. Nobody can see at a glance which companies we deal with, who our contacts are, what's in the sales pipeline, what happened last with a customer or what needs doing next.
 
-Accountable is a business management system: a sales CRM sharing one instance among a small team on the web. Everyone signs in and works on the same organizations, contacts, and deals, and each record shows who added it. A search box in the top bar finds any organization, contact, or deal. A menu under your initials holds the theme (light, dark, or system) and signing out. It should feel sharp, modern and professional, and be a pleasure to use.
+Accountable is a business management system: a sales CRM sharing one instance among a small team on the web. Everyone signs in and works on the same organizations, contacts, and deals, and records show who added them and who last changed them, as described under User attribution below. A search box in the top bar finds any organization, contact, or deal. A menu under your initials holds the theme (light, dark, or system) and signing out. It should feel sharp, modern and professional, and be a pleasure to use.
 
 ## Concerns
 
@@ -18,7 +18,7 @@ Raise these before implementation starts:
 - **Pipeline card order must be persisted.** A card dropped anywhere in a column — including back into its own column — must stay put after a refresh. Deals need a per-stage `position` (ordering) column, and drag-and-drop must reindex on every drop.
 - **Probability semantics.** Moving a deal to a stage resets its probability to that stage's default; a manually set probability is kept until the stage changes. The UI must not overwrite a manual probability on every render.
 - **Open pipeline vs. won/lost totals.** Won (100%) and Lost (0%) are board columns, but "open pipeline / expected revenue" on the dashboard should exclude won and lost deals, while won revenue is tracked separately month by month. Define precisely in the dashboard component.
-- **User attribution.** Every record (organizations, contacts, deals, activities) tracks who added it (`created_by_id`) and who last changed it (`updated_by_id`), linked to a dedicated local `users` table. Stage-change timeline entries record user attribution.
+- **User attribution.** Every record (organizations, contacts, deals, activities) tracks who added it (`created_by_id`) and who last changed it (`updated_by_id`), linked to a dedicated local `users` table, and displays the responsible user's email (the `users` table stores no other name) in specific places only: tables show each row entity's creator email only; organization, contact, and deal detail pages show both the creator and last updater emails for the entity; activities — in the contact and deal timelines, dashboard Recent activity, and dashboard Follow-ups — show the creator email, plus the last updater email only when it differs from the creator ("Created by … and updated by …", collapsing to "Created by …" when they are the same person; this collapse rule applies only to activities). No attribution is shown in forms, on the pipeline board or its cards, or in other dashboard sections (metric cards, charts, Pipeline at a glance). Stage-change timeline entries are activities attributed to the user who moved the deal, shown under the activity rule.
 - **Authentication & test isolation.** Production uses Supabase Auth with email and password; the browser holds only the publishable key, and the backend verifies the token on every request. E2E tests and `ui-check` sign in without anyone's real password and never touch Supabase, relying solely on SQLite and a test auth mechanism. CI needs no secrets.
 - **Global search.** Search ignores case and works the same on SQLite and Postgres, matching organization names, contact names or emails, and deal names.
 - **Tests use their own database.** `npm test` must never touch the user's data file; the backend needs a test database path (env var or testing flag) separate from the dev/sample-data database.
@@ -35,7 +35,7 @@ The detail lives in one file per area in `docs/specs/`. A change reads only the 
 | Organizations | [organizations.md](specs/organizations.md) | Organization table, detail view, delete cascade, user attribution |
 | Contacts | [contacts.md](specs/contacts.md) | Contact table, status filter, timeline, activity logging, user attribution |
 | Deals | [deals.md](specs/deals.md) | Deal fields, stage probabilities, expected revenue, user attribution |
-| Pipeline board | [pipeline.md](specs/pipeline.md) | Drag-and-drop board, card order, stage changes, user attribution |
+| Pipeline board | [pipeline.md](specs/pipeline.md) | Drag-and-drop board, card order, stage changes (no attribution on the board; stage-change entries are attributed in timelines) |
 | Activities & follow-ups | [activities.md](specs/activities.md) | Activity log, timelines, follow-ups, user attribution |
 | Delete & recycle bin | [recycle-bin.md](specs/recycle-bin.md) | Soft-delete, restore, purge |
 | Authentication & Users | [auth.md](specs/auth.md) | Supabase Auth, local users table, attribution, sign-in screen |

@@ -18,7 +18,7 @@ To enable parallel development without file conflicts, files are grouped by dist
 - `frontend/src/lib/api.ts` — attaching Supabase/test auth Bearer tokens to API requests and handling 401 unauthenticated states.
 - `frontend/src/types.ts` — adding user and attribution types.
 - `frontend/src/App.tsx` — handling sign-in state, showing sign-in screen when unauthenticated.
-- `frontend/src/components/forms/*.tsx` — updating forms to reflect user attribution where applicable.
+- `frontend/src/components/forms/*.tsx` — no change for attribution display: forms show no creator or last-updater tags.
 
 ### Part 3: Global Search
 - `frontend/src/components/layout/Layout.tsx` (or search component) — top bar global search input for organizations, contacts, and deals.
@@ -48,7 +48,7 @@ The work is organized in phases:
 ### Phase 2: Frontend authentication & sign-in integration
 1. Update `frontend/src/lib/api.ts` to include authentication headers and handle unauthorized responses.
 2. Implement the sign-in screen and session management in `frontend/src/App.tsx`.
-3. Verify record forms and list views display user attribution properly.
+3. Display user attribution (the user's email) in the specified places only: each table row shows its entity's creator email only (organization, contact, and deal lists, plus the contact/deal sub-tables on organization detail); each organization, contact, and deal detail page shows both the creator and last updater emails for the entity; each activity in the contact timeline, deal timeline, dashboard Recent activity, and dashboard Follow-ups shows "Created by <email>", extended with "and updated by <email>" only when the last updater differs from the creator. Show no attribution in forms, on the pipeline board or its cards, or in other dashboard sections (metric cards, charts, Pipeline at a glance).
 
 ### Phase 3: Global search
 1. Implement global search support in backend API routes (`/api/search` or search query params) across organizations, contacts, and deals.
@@ -78,5 +78,5 @@ The work is organized in phases:
 
 The changes are validated by running:
 - **Backend Unit Tests (`pytest`)**: Via `npm test` / backend test suite, verifying authentication middleware, user attribution, soft-delete cascades, and search queries.
-- **Frontend Unit Tests (`vitest`)**: Via `npm test`, validating components, theme management, and search interaction.
-- **End-to-End Tests (`Playwright`)**: Via `npm test`, verifying sign-in via test auth, full CRUD operations with attribution, global search, user menu (theme switching & sign out), and dashboard metrics.
+- **Frontend Unit Tests (`vitest`)**: Via `npm test`, validating components, theme management, search interaction, and the activity attribution wording (creator only when creator and last updater are the same person; "Created by … and updated by …" when they differ).
+- **End-to-End Tests (`Playwright`)**: Via `npm test`, verifying sign-in via test auth, full CRUD operations with attribution visible in the UI (table creator emails; both emails on organization, contact, and deal detail pages; the activity rule in the contact and deal timelines and in dashboard Recent activity and Follow-ups, including an activity edited by a second user; and no attribution in forms or on the pipeline board), global search, user menu (theme switching & sign out), and dashboard metrics. API `created_by_id`/`updated_by_id` checks alone do not prove this criterion.

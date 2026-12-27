@@ -15,7 +15,12 @@ Part of the Accountable spec. The index is in `docs/spec.md`.
 - Signed-out state displays the Supabase sign-in screen.
 
 **Shared Table & CRUD:**
-- Search box on every table, sortable headings, add button, edit/delete row actions, delete confirmation dialog stating linked-record impact. Every record displays creator attribution.
+- Search box on every table, sortable headings, add button, edit/delete row actions, delete confirmation dialog stating linked-record impact. Each table row displays only its entity's creator email (never the last updater).
+
+**User Attribution Display (shown as the user's email; the `users` table has no other name):**
+- Organization, contact, and deal detail pages: the entity's creator email and last updater email, both always shown.
+- Activities — contact and deal timelines, dashboard Recent activity, and dashboard Follow-ups: the creator email, plus the last updater email only when it differs from the creator. This collapse rule applies only to activities (see [activities.md](activities.md)).
+- Nowhere else: no attribution in forms, on the pipeline board or its cards, or in any other dashboard section (metric cards, charts, Pipeline at a glance).
 
 **Charts:** line chart (won revenue by month), bar chart (open pipeline expected revenue and/or funnel by stage), pipeline visual. At least a line chart, a bar chart, and a pipeline visual on the dashboard.
 
