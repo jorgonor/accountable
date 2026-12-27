@@ -82,10 +82,20 @@ function optionValues(select: HTMLSelectElement): string[] {
     return Array.from(select.options).map((option) => option.value);
 }
 
-function bodyHasDeals(body: unknown): boolean {
-    const cols = (body as { columns?: Array<{ deals?: unknown[] }> } | null)
-        ?.columns;
-    return cols ? cols.some((c) => (c.deals ?? []).length > 0) : false;
+function getDealIds(body: unknown): number[] {
+    const cols = (
+        body as { columns?: Array<{ deals?: Array<{ id: number }> }> } | null
+    )?.columns;
+    if (!cols) return [];
+    const ids: number[] = [];
+    for (const c of cols) {
+        for (const d of c.deals ?? []) {
+            if (d && typeof d.id === 'number') {
+                ids.push(d.id);
+            }
+        }
+    }
+    return ids;
 }
 
 async function renderBoard(
@@ -98,13 +108,12 @@ async function renderBoard(
         ...extraRoutes,
     });
     render(<PipelineBoard />);
-    // Wait for the board to load, then for the column data to be populated into
+    // Wait for the board to load, then for all deal cards to be populated into
     // state (columns render empty before setColumns runs).
     await waitFor(() => screen.getByTestId('pipeline-column-new'));
-    if (bodyHasDeals(pipelineBody)) {
-        await waitFor(() =>
-            document.querySelector('[data-testid^="deal-card-"]'),
-        );
+    const dealIds = getDealIds(pipelineBody);
+    for (const id of dealIds) {
+        await waitFor(() => screen.getByTestId(`deal-card-${id}`));
     }
     return fetchMock;
 }
