@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Accountable — Contact detail view with audit log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5;background:#888}
+.variant{padding:28px 20px 40px}
+.variant.light{--bg:#F0F4F5;--card:#ffffff;--ink:#073B4C;--muted:#5f737a;--line:#d7e2e5;--soft:#eef4f6;--sea-d:#049a75;--mari-d:#b07f08;--cora-d:#c35e3d;--cer-d:#0d6e8f;--rasp-d:#b33055;background:var(--bg);color:var(--ink);color-scheme:light}
+.variant.dark{--bg:#04232E;--card:#0A1620;--ink:#CDD8DB;--muted:#8FA3AB;--line:#2A414C;--soft:#0d2b38;--sea-d:#2ee6b8;--mari-d:#FFC145;--cora-d:#F78C6B;--cer-d:#4fc3e8;--rasp-d:#ff7aa2;background:var(--bg);color:var(--ink);color-scheme:dark;font-size:13.5px}
+.variant.dark .card,.variant.dark .panel,.variant.dark .tblwrap{background:var(--card)}
+.variant.dark .chip{background:var(--soft)}
+.variant.dark input,.variant.dark textarea,.variant.dark select{background:var(--bg);color:var(--ink);border-color:var(--line)}
+.variant.dark .btn-ghost{border-color:var(--line);color:var(--ink)}
+.variant.dark .colh,.variant.dark th{background:var(--soft);color:var(--muted)}
+.variant.dark tr:hover td{background:var(--soft)}
+.variant-label{max-width:1180px;margin:0 auto 14px;display:flex;justify-content:space-between;align-items:baseline}
+.variant-label .v{font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:12px;color:var(--cer-d)}
+.variant-label .d{font-size:12px;color:var(--muted)}
+.brief{max-width:1180px;margin:0 auto;background:var(--card);border-radius:12px;padding:20px 22px;box-shadow:0 1px 3px rgba(7,59,76,.08)}
+.topbar{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-bottom:18px}
+.brand{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-size:24px;font-weight:700}
+.brand b{color:var(--sea-d)}
+nav{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+nav a{color:var(--muted);text-decoration:none}
+nav a.cur{color:var(--ink)}
+.search{flex:1;min-width:160px;max-width:320px;margin-left:auto}
+.search input{width:100%}
+.avatar{width:32px;height:32px;border-radius:50%;background:#06D6A0;color:#073B4C;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+h1{font-size:26px;letter-spacing:-.02em}
+h2{font-size:17px;margin-bottom:8px}
+.sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+.card,.panel{background:var(--card);border-radius:12px;padding:18px 20px;box-shadow:0 1px 3px rgba(7,59,76,.08);margin-top:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+label.flabel{display:block;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+input,textarea,select{font:inherit;font-size:14px;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+textarea{min-height:64px;resize:vertical}
+.hint{font-size:12px;color:var(--muted);margin-top:5px}
+fieldset{border:none;margin-top:6px}
+legend{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.cbrow{display:flex;gap:10px;flex-wrap:wrap}
+.cb{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:9px;padding:9px 13px;font-weight:600;font-size:14px;cursor:pointer}
+.cb input{width:auto;accent-color:var(--sea-d)}
+.cb.off{opacity:.62;font-weight:400}
+.btnrow{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+.btn{font:inherit;font-weight:700;font-size:13.5px;padding:9px 16px;border-radius:9px;border:none;cursor:pointer}
+.btn-p{background:#06D6A0;color:#073B4C}
+.btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn-cer{background:#118AB2;color:#fff}
+.btn-sm{padding:5px 11px;font-size:12px;border-radius:7px}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.serif{font-family:"Instrument Serif",Georgia,serif;font-style:italic}
+.kv{display:grid;grid-template-columns:210px 1fr;gap:7px 16px;font-size:14px}
+.kv dt{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding-top:2px}
+.chip{display:inline-block;background:var(--soft);border-radius:12px;padding:3px 10px;font-size:12px;font-weight:700;margin-right:5px}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:10px;background:#118AB2;color:#fff}
+.tag.sea{background:#06D6A0;color:#073B4C}.tag.mari{background:#FFC145;color:#073B4C}.tag.cora{background:#F78C6B;color:#073B4C}.tag.rasp{background:#EF476F;color:#fff}
+.tblwrap{background:var(--card);border-radius:12px;box-shadow:0 1px 3px rgba(7,59,76,.08);overflow:auto;margin-top:16px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--soft);padding:10px 12px;white-space:nowrap}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:hover td{background:var(--soft)}
+.num{text-align:right;font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.trunc{max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.auditrow{border-top:1px solid var(--line);padding:10px 2px}
+.auditrow:first-of-type{border-top:none}
+.audithead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:13.5px}
+.audithead .who{font-weight:700}
+.audithead .when{font-family:"JetBrains Mono",monospace;font-size:11.5px;color:var(--muted)}
+.auditdetail{margin-top:7px;background:var(--soft);border-radius:8px;padding:9px 12px;font-size:13px}
+.auditdetail .mono{font-size:12.5px}
+.switch{display:inline-flex;gap:8px;align-items:center}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:10px 12px;font-size:12.5px}
+.pager .pg{padding:3px 9px;border-radius:7px;border:1px solid var(--line);font-weight:700}
+.pager .pg.cur{background:#06D6A0;color:#073B4C;border-color:#06D6A0}
+.attrib{font-size:11.5px;color:var(--muted);margin-top:8px}
+.attrib a{color:var(--muted)}
+.err{background:#EF476F;color:#fff;border-radius:9px;padding:10px 14px;font-size:13px;margin-top:12px}
+.ok-note{font-size:12.5px;color:var(--sea-d);font-weight:600;margin-top:8px}
+.modal-bg{background:rgba(7,59,76,.45);border-radius:12px;padding:26px;margin-top:16px}
+.modal{background:var(--card);border-radius:14px;padding:22px;max-width:860px;margin:0 auto;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.up{color:var(--sea-d);font-weight:700}.down{color:var(--rasp-d);font-weight:700}
+.checkcell{text-align:center}
+.checkcell input{width:auto;accent-color:var(--sea-d);transform:scale(1.15)}
+.timeline{list-style:none}
+.timeline li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;font-size:13.5px}
+.timeline li:last-child{border-bottom:none}
+.headrow{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+</style></head><body>
+<section class="variant light"><div class="variant-label"><span class="v">Variant A — Clean Light</span><span class="d">Contact detail view with audit log</span></div><main class="brief"><div class="topbar"><div class="brand">Accountable<b>.</b></div><nav><a href="#" class="">Dashboard</a><a href="#" class="">Organizations</a><a href="#" class="cur">Contacts</a><a href="#" class="">Deals</a><a href="#" class="">Pipeline</a><a href="#" class="">Exchange Rates</a></nav>
+    <div class="search"><input type="search" placeholder="Search organizations, contacts, deals" aria-label="Search"></div>
+    <div class="avatar" aria-label="Account menu">AK</div></div>
+<div class="headrow"><div><h1>Lena Fischer</h1><p class="sub">Procurement Lead · Northwind AG</p>
+<p class="sub small">Created by anna.keller@example.com · Last updated by priya.nair@example.com</p></div>
+<div><button class="btn btn-ghost" type="button">Edit</button></div></div>
+<div class="panel"><h2>Contact details</h2><dl class="kv">
+<dt>Organization</dt><dd>Northwind AG</dd>
+<dt>Email</dt><dd>lena.fischer@northwind.example</dd>
+<dt>Phone</dt><dd class="mono">+41 44 555 01 23</dd>
+<dt>Job title</dt><dd>Procurement Lead</dd>
+<dt>Status</dt><dd><span class="tag sea">Customer</span></dd>
+</dl></div>
+<div class="panel"><h2>Timeline</h2><ul class="timeline">
+<li><span>Call: confirmed budget for Q1 expansion</span><span class="muted small">priya.nair@example.com · 22 Dec 2026</span></li>
+<li><span>Follow-up due: send revised proposal</span><span class="tag rasp">Overdue</span></li></ul></div>
+<div class="panel"><h2>Audit</h2>
+<div class="auditrow"><div class="audithead"><span class="who">priya.nair@example.com</span><span class="when">22 Dec 2026, 16:44</span><span class="tag mari">Edit</span><span>contact · <b>job_title</b></span></div>
+<div class="auditdetail"><span class="mono">Purchasing Manager</span> <svg width="15" height="11" viewBox="0 0 15 11" aria-hidden="true" style="vertical-align:middle"><path d="M1 5.5h11M8.5 1 13 5.5 8.5 10" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> <span class="mono">Procurement Lead</span></div></div>
+<div class="auditrow"><div class="audithead"><span class="who">priya.nair@example.com</span><span class="when">22 Dec 2026, 16:44</span><span class="tag mari">Edit</span><span>contact · <b>status</b></span></div></div>
+<div class="auditrow"><div class="audithead"><span class="who">anna.keller@example.com</span><span class="when">28 Nov 2026, 11:41</span><span class="tag sea">Add</span><span>contact · <b>email</b></span></div></div>
+<div class="auditrow"><div class="audithead"><span class="who">anna.keller@example.com</span><span class="when">28 Nov 2026, 11:40</span><span class="tag sea">Add</span><span>contact · <b>name</b></span></div></div>
+</div></main></section>
+<section class="variant dark"><div class="variant-label"><span class="v">Variant B — Compact Dark</span><span class="d">Contact detail view with audit log</span></div><main class="brief"><div class="topbar"><div class="brand">Accountable<b>.</b></div><nav><a href="#" class="">Dashboard</a><a href="#" class="">Organizations</a><a href="#" class="cur">Contacts</a><a href="#" class="">Deals</a><a href="#" class="">Pipeline</a><a href="#" class="">Exchange Rates</a></nav>
+    <div class="search"><input type="search" placeholder="Search organizations, contacts, deals" aria-label="Search"></div>
+    <div class="avatar" aria-label="Account menu">AK</div></div>
+<div class="headrow"><div><h1>Lena Fischer</h1><p class="sub">Procurement Lead · Northwind AG</p>
+<p class="sub small">Created by anna.keller@example.com · Last updated by priya.nair@example.com</p></div>
+<div><button class="btn btn-ghost" type="button">Edit</button></div></div>
+<div class="panel"><h2>Contact details</h2><dl class="kv">
+<dt>Organization</dt><dd>Northwind AG</dd>
+<dt>Email</dt><dd>lena.fischer@northwind.example</dd>
+<dt>Phone</dt><dd class="mono">+41 44 555 01 23</dd>
+<dt>Job title</dt><dd>Procurement Lead</dd>
+<dt>Status</dt><dd><span class="tag sea">Customer</span></dd>
+</dl></div>
+<div class="panel"><h2>Timeline</h2><ul class="timeline">
+<li><span>Call: confirmed budget for Q1 expansion</span><span class="muted small">priya.nair@example.com · 22 Dec 2026</span></li>
+<li><span>Follow-up due: send revised proposal</span><span class="tag rasp">Overdue</span></li></ul></div>
+<div class="panel"><h2>Audit</h2>
+<div class="auditrow"><div class="audithead"><span class="who">priya.nair@example.com</span><span class="when">22 Dec 2026, 16:44</span><span class="tag mari">Edit</span><span>contact · <b>job_title</b></span></div>
+<div class="auditdetail"><span class="mono">Purchasing Manager</span> <svg width="15" height="11" viewBox="0 0 15 11" aria-hidden="true" style="vertical-align:middle"><path d="M1 5.5h11M8.5 1 13 5.5 8.5 10" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> <span class="mono">Procurement Lead</span></div></div>
+<div class="auditrow"><div class="audithead"><span class="who">priya.nair@example.com</span><span class="when">22 Dec 2026, 16:44</span><span class="tag mari">Edit</span><span>contact · <b>status</b></span></div></div>
+<div class="auditrow"><div class="audithead"><span class="who">anna.keller@example.com</span><span class="when">28 Nov 2026, 11:41</span><span class="tag sea">Add</span><span>contact · <b>email</b></span></div></div>
+<div class="auditrow"><div class="audithead"><span class="who">anna.keller@example.com</span><span class="when">28 Nov 2026, 11:40</span><span class="tag sea">Add</span><span>contact · <b>name</b></span></div></div>
+</div></main></section>
+</body></html>

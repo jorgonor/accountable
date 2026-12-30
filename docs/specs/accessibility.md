@@ -17,3 +17,5 @@ Part of the Accountable spec. The index is in `docs/spec.md`.
 - `touch-action: manipulation`; `overscroll-behavior: contain` in modals.
 - `color-scheme` follows the mode (`light` default, `dark` when chosen); `<meta name="theme-color">` matches the current background; the theme choice lives in the user menu under the initials (a button with an `aria-label`, `aria-haspopup="menu"` and `aria-expanded`; Light/Dark/System are `menuitemradio` options with `aria-checked`, and Escape closes the menu).
 - Dates/numbers via `Intl.*`; no hardcoded formats.
+- Checkbox groups (organization currencies, import-preview currency picks): each box has its own `<label>`; the group is a `fieldset`/`legend` or `role="group"` with an accessible name. Currency selectors are labelled `<select>`s.
+- Expandable audit rows and history/preview tables: rows that reveal values are `<button aria-expanded>`; preview and history tables use real `<table>` semantics with header cells. Fetch errors and rate-save refusals are announced via `aria-live="polite"` and tied to their field where one is at fault.
