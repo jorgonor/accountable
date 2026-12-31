@@ -71,5 +71,6 @@ Exchange-rate type correction: `exchange_rates.rate` changed from `Float` to `Nu
 Audit section moved to the bottom of the detail pages: the Audit section now sits below the timeline on contact and deal pages, and below the Contacts and Deals sub-tables on organization pages (`ContactDetailPage.tsx`, `DealDetailPage.tsx`, `OrganizationDetailPage.tsx`), instead of between the details card and the timeline/sub-tables. Specs updated (`docs/specs/audit-log.md`, `organizations.md`, `frontend.md`). Verified: `npm run check:quick` green (frontend 130 passed, backend 132 passed).
 
 Ideas for later:
+- Evaluate if it is possible to decouple backend routing behavior from `frontend/dist` presence so backend test outcomes and route error codes (404 vs 405) do not depend on whether a frontend production build artifact is present in the workspace.
 - Dark mode: color #2a1a1e on many components doesn't contrast properly with the dark background.
 - Supabase access tokens expire (about an hour): a 401 currently sends people back to the sign-in screen. Refreshing the session with the stored refresh token would keep them signed in.

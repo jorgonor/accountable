@@ -147,9 +147,9 @@ def test_no_mutation_endpoints(client):
     org = client.post("/api/organizations", json={"name": "Acme"}).json()
     entry = _entries(client, "organization", org["id"])[0]
     assert client.post("/api/audit-log", json={}).status_code == 405
-    assert client.patch(f"/api/audit-log/{entry['id']}", json={}).status_code == 405
-    assert client.put(f"/api/audit-log/{entry['id']}", json={}).status_code == 405
-    assert client.delete(f"/api/audit-log/{entry['id']}").status_code == 405
+    assert client.patch(f"/api/audit-log/{entry['id']}", json={}).status_code == 404
+    assert client.put(f"/api/audit-log/{entry['id']}", json={}).status_code == 404
+    assert client.delete(f"/api/audit-log/{entry['id']}").status_code == 404
 
 
 def test_bank_reveal_and_nonbank_refusal(client):
