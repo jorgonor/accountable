@@ -11,7 +11,14 @@ import {
     STAGE_DEFAULT_PROBABILITY,
     stageLabel,
 } from '../../lib/constants';
-import type { Contact, Deal, DealStage, Organization } from '../../types';
+import type {
+    Contact,
+    Currency,
+    Deal,
+    DealStage,
+    ExchangeRate,
+    Organization,
+} from '../../types';
 import { Modal } from '../Modal';
 import { Field } from './Field';
 
@@ -37,6 +44,7 @@ function initialFormValues(
     organizationId: string;
     contactId: string;
     stage: DealStage;
+    currency: Currency;
     value: string;
     probability: string;
     expectedCloseDate: string;
@@ -51,6 +59,7 @@ function initialFormValues(
                 : '',
             contactId: '',
             stage,
+            currency: 'USD',
             value: '',
             probability: String(STAGE_DEFAULT_PROBABILITY[stage]),
             expectedCloseDate: '',
@@ -65,6 +74,7 @@ function initialFormValues(
                 ? String(deal.contact_id)
                 : '',
         stage,
+        currency: deal.currency ?? 'USD',
         value: String(deal.value_cents / 100),
         probability: String(deal.probability),
         expectedCloseDate: deal.expected_close_date ?? '',
@@ -86,6 +96,8 @@ export function DealForm({
     const [organizationId, setOrganizationId] = useState<string>('');
     const [contactId, setContactId] = useState<string>('');
     const [stage, setStage] = useState<DealStage>('new');
+    const [currency, setCurrency] = useState<Currency>('USD');
+    const [rates, setRates] = useState<ExchangeRate[] | null>(null);
     const [value, setValue] = useState('');
     const [probability, setProbability] = useState<string>('10');
     const [expectedCloseDate, setExpectedCloseDate] = useState('');
@@ -109,6 +121,7 @@ export function DealForm({
         setOrganizationId(values.organizationId);
         setContactId(values.contactId);
         setStage(values.stage);
+        setCurrency(values.currency);
         setValue(values.value);
         setProbability(values.probability);
         setExpectedCloseDate(values.expectedCloseDate);
@@ -119,6 +132,42 @@ export function DealForm({
         setError(null);
         setSaving(false);
     }, [open, deal, defaultStage, defaultOrganizationId]);
+
+    useEffect(() => {
+        if (!open) return;
+        let cancelled = false;
+        api.exchangeRates
+            .list()
+            .then((r) => {
+                if (!cancelled) setRates(r.rates);
+            })
+            .catch(() => {
+                if (!cancelled) setRates(null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [open]);
+
+    const selectedOrg = organizations.find(
+        (o) => String(o.id) === organizationId,
+    );
+    const currencyOptions = useMemo<Currency[]>(() => {
+        const allowed = selectedOrg?.currencies ?? ['USD'];
+        const rated = (c: Currency) => {
+            if (c === 'USD') return true;
+            if (!rates) return false;
+            const r = rates.find((x) => x.currency === c);
+            return !!r && r.rate !== null;
+        };
+        return allowed.filter(rated);
+    }, [selectedOrg, rates]);
+
+    useEffect(() => {
+        if (currencyOptions.length > 0 && !currencyOptions.includes(currency)) {
+            setCurrency(currencyOptions[0]);
+        }
+    }, [currencyOptions, currency]);
 
     // Main contact options follow the chosen organization.
     const contactOptions = useMemo(() => {
@@ -165,7 +214,7 @@ export function DealForm({
         }
         const dollars = value.trim() === '' ? 0 : Number(value);
         if (!Number.isFinite(dollars) || dollars < 0) {
-            setValueError('Value must be a positive amount in US dollars.');
+            setValueError(`Value must be a positive amount in ${currency}.`);
             valid = false;
         } else {
             setValueError(null);
@@ -179,6 +228,7 @@ export function DealForm({
             organization_id: Number(organizationId),
             contact_id: contactId === '' ? null : Number(contactId),
             stage,
+            currency,
             value_cents: Math.round(dollars * 100),
             probability: clampProbability(Number(probability)),
             expected_close_date:
@@ -304,11 +354,35 @@ export function DealForm({
                         />
                     </Field>
                 </div>
+                <Field label="Currency" htmlFor="deal-currency">
+                    <select
+                        id="deal-currency"
+                        name="currency"
+                        value={currency}
+                        onChange={(e) =>
+                            setCurrency(e.target.value as Currency)
+                        }
+                    >
+                        {currencyOptions.map((option) => (
+                            <option key={option} value={option}>
+                                {option}
+                            </option>
+                        ))}
+                    </select>
+                    {organizationId !== '' && currencyOptions.length === 0 && (
+                        <p className="form-hint">
+                            No currency is both allowed for this organization
+                            and has an exchange rate. Add a rate on the Exchange
+                            Rates page, or allow a currency for the
+                            organization.
+                        </p>
+                    )}
+                </Field>
                 <Field
-                    label="Value (US dollars)"
+                    label={`Value (${currency})`}
                     htmlFor="deal-value"
                     error={valueError ?? undefined}
-                    hint="For example 75000 for $75,000.00."
+                    hint="For example 75000 for 75,000.00."
                 >
                     <input
                         id="deal-value"

@@ -70,7 +70,7 @@ export function DealCard({
             role="row"
             tabIndex={0}
             aria-roledescription="deal card"
-            aria-label={`${deal.name}, ${formatCurrency(deal.value_cents)}, ${formatPercent(deal.probability)} probability of close, ${stageLabel(deal.stage)}${late ? ', late' : ''}`}
+            aria-label={`${deal.name}, ${formatCurrency(deal.value_cents, deal.currency ?? 'USD')}, ${formatPercent(deal.probability)} probability of close, ${stageLabel(deal.stage)}${late ? ', late' : ''}`}
         >
             <div className="pipeline-card-head">
                 <h3 className="pipeline-card-name">{deal.name}</h3>
@@ -89,9 +89,15 @@ export function DealCard({
                     <span className="pipeline-card-label">Value</span>
                     <span
                         className="pipeline-card-value-money"
-                        aria-label={formatCurrency(deal.value_cents)}
+                        aria-label={formatCurrency(
+                            deal.value_cents,
+                            deal.currency ?? 'USD',
+                        )}
                     >
-                        {formatCurrency(deal.value_cents)}
+                        {formatCurrency(
+                            deal.value_cents,
+                            deal.currency ?? 'USD',
+                        )}
                     </span>
                 </div>
                 <div className="pipeline-card-probability">

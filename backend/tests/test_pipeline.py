@@ -195,6 +195,33 @@ def test_new_deal_appends_to_end_of_its_column(client):
     assert third["position"] == 5
 
 
+def test_pipeline_display_currency_conversion_keeps_deal_original(client):
+    client.put("/api/exchange-rates/EUR", json={"rate": 2})
+    org = client.post(
+        "/api/organizations", json={"name": "Acme", "currencies": ["USD", "EUR"]}
+    ).json()
+    client.post(
+        "/api/deals",
+        json={
+            "organization_id": org["id"],
+            "name": "Euro",
+            "stage": "new",
+            "value_cents": 1000,
+            "probability": 10,
+            "currency": "EUR",
+        },
+    )
+    resp = client.get("/api/pipeline?currency=USD")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["currency"] == "USD"
+    new_col = [c for c in body["columns"] if c["stage"] == "new"][0]
+    assert new_col["total_value_cents"] == 500
+    assert new_col["deals"][0]["currency"] == "EUR"
+    assert new_col["deals"][0]["value_cents"] == 1000
+    assert client.get("/api/pipeline?currency=GBP").status_code == 422
+
+
 def test_restored_deal_rejoins_end_of_its_column(client):
     org = _new_org(client)
     _new_deal(client, org["id"], "A")

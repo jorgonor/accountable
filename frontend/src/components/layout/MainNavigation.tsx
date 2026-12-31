@@ -8,6 +8,7 @@ const NAV_ITEMS: { to: string; label: string; end?: boolean }[] = [
     { to: '/contacts', label: 'Contacts' },
     { to: '/deals', label: 'Deals' },
     { to: '/pipeline', label: 'Pipeline' },
+    { to: '/exchange-rates', label: 'Exchange Rates' },
     { to: '/recycle-bin', label: 'Recycle bin' },
 ];
 

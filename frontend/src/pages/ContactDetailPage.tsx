@@ -12,6 +12,7 @@ import { Badge, statusTone } from '../components/Badge';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ErrorNotice } from '../components/ErrorNotice';
 import { PageHeader } from '../components/PageHeader';
+import { AuditSection } from '../components/AuditSection';
 import { Timeline } from '../components/Timeline';
 import { useToast } from '../components/Toast';
 import { ActivityForm } from '../components/forms/ActivityForm';
@@ -185,7 +186,10 @@ export function ContactDetailPage() {
 
             {deleteError && <ErrorNotice message={deleteError} />}
 
-            <section className="card" aria-label="Contact details">
+            <section className="card" aria-labelledby="contact-details-heading">
+                <h2 id="contact-details-heading" className="panel-title">
+                    Contact details
+                </h2>
                 <dl className="detail-grid">
                     <div>
                         <dt>Status</dt>
@@ -213,7 +217,7 @@ export function ContactDetailPage() {
                     </div>
                     <div>
                         <dt>Phone</dt>
-                        <dd>{person.phone ?? '—'}</dd>
+                        <dd className="mono">{person.phone ?? '—'}</dd>
                     </div>
                     <div>
                         <dt>Main contact on deals</dt>
@@ -229,6 +233,8 @@ export function ContactDetailPage() {
                     </div>
                 </dl>
             </section>
+
+            <AuditSection entityType="contact" entityRef={person.id} />
 
             <section aria-labelledby="contact-timeline-heading">
                 <div className="section-head">

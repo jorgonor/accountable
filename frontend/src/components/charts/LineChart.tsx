@@ -11,6 +11,7 @@ interface LineChartPoint {
 interface LineChartProps {
     data: LineChartPoint[];
     height?: number;
+    currency?: string;
 }
 
 const MONTH_LABELS: Record<string, string> = {
@@ -47,7 +48,11 @@ function niceMax(value: number): number {
     return multiplier * power;
 }
 
-export function LineChart({ data, height = 220 }: LineChartProps) {
+export function LineChart({
+    data,
+    height = 220,
+    currency = 'USD',
+}: LineChartProps) {
     const padding = { left: 56, right: 18, top: 16, bottom: 30 };
     const viewBoxWidth = 700;
     const plotWidth = viewBoxWidth - padding.left - padding.right;
@@ -153,7 +158,7 @@ export function LineChart({ data, height = 220 }: LineChartProps) {
                             fill="var(--muted)"
                             textAnchor="end"
                         >
-                            {formatCurrency(value)}
+                            {formatCurrency(value, currency)}
                         </text>
                     );
                 })}
@@ -189,7 +194,8 @@ export function LineChart({ data, height = 220 }: LineChartProps) {
                             style={{ background: '#06D6A0' }}
                             aria-hidden="true"
                         />
-                        {d.month} — {formatCurrency(d.won_value_cents)}
+                        {d.month} —{' '}
+                        {formatCurrency(d.won_value_cents, currency)}
                     </li>
                 ))}
             </ul>

@@ -160,7 +160,7 @@ function binItemMeta(
         const deal = record as Deal;
         return (
             <>
-                {formatCurrency(deal.value_cents)} ·{' '}
+                {formatCurrency(deal.value_cents, deal.currency ?? 'USD')} ·{' '}
                 {deal.stage.charAt(0).toUpperCase() + deal.stage.slice(1)} ·
                 Deleted {formatDateTime(deal.deleted_at ?? '')}
             </>

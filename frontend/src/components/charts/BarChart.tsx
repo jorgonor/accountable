@@ -7,6 +7,7 @@ import { formatCurrency } from '../../lib/format';
 interface BarChartProps {
     funnel: Record<DealStage, number>; // value_cents per stage
     height?: number;
+    currency?: string;
 }
 
 // Brand tones per stage: open stages use Sea Green / Marigold / Coral / Cerulean;
@@ -33,7 +34,11 @@ function niceMax(value: number): number {
     return multiplier * power;
 }
 
-export function BarChart({ funnel, height = 220 }: BarChartProps) {
+export function BarChart({
+    funnel,
+    height = 220,
+    currency = 'USD',
+}: BarChartProps) {
     const stages: DealStage[] = [
         'new',
         'qualified',
@@ -99,7 +104,7 @@ export function BarChart({ funnel, height = 220 }: BarChartProps) {
                             fill="var(--muted)"
                             textAnchor="end"
                         >
-                            {formatCurrency(value)}
+                            {formatCurrency(value, currency)}
                         </text>
                     );
                 })}
@@ -136,7 +141,7 @@ export function BarChart({ funnel, height = 220 }: BarChartProps) {
                                     fill="var(--muted)"
                                     textAnchor="middle"
                                 >
-                                    {formatCurrency(value)}
+                                    {formatCurrency(value, currency)}
                                 </text>
                             )}
                             <text
@@ -165,7 +170,7 @@ export function BarChart({ funnel, height = 220 }: BarChartProps) {
                                 aria-hidden="true"
                             />
                             {stage.charAt(0).toUpperCase() + stage.slice(1)} —{' '}
-                            {formatCurrency(value)}
+                            {formatCurrency(value, currency)}
                         </li>
                     );
                 })}

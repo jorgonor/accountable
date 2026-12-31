@@ -23,9 +23,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.api.activities import router as activities_router
+from backend.api.audit_log import router as audit_log_router
 from backend.api.contacts import router as contacts_router
 from backend.api.dashboard import router as dashboard_router
 from backend.api.deals import router as deals_router
+from backend.api.exchange_rates import router as exchange_rates_router
 from backend.api.organizations import router as organizations_router
 from backend.api.pipeline import router as pipeline_router
 from backend.api.recycle_bin import router as recycle_bin_router
@@ -67,6 +69,8 @@ app.include_router(search_router, prefix="/api")
 app.include_router(dashboard_router, prefix="/api")
 app.include_router(pipeline_router, prefix="/api")
 app.include_router(recycle_bin_router, prefix="/api")
+app.include_router(exchange_rates_router, prefix="/api")
+app.include_router(audit_log_router, prefix="/api")
 
 
 @app.get("/api/health", tags=["health"])

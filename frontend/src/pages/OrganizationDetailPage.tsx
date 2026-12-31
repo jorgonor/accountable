@@ -12,8 +12,116 @@ import { DataTable } from '../components/DataTable';
 import { ErrorNotice } from '../components/ErrorNotice';
 import { PageHeader } from '../components/PageHeader';
 import { useToast } from '../components/Toast';
+import { AuditSection } from '../components/AuditSection';
 import { OrganizationForm } from '../components/forms/OrganizationForm';
-import type { Contact, Deal } from '../types';
+import type { Contact, Deal, Organization } from '../types';
+
+function BankDetailsField({ organization }: { organization: Organization }) {
+    const [revealedBank, setRevealedBank] = useState<string | null>(null);
+    async function reveal() {
+        try {
+            const r = await api.organizations.revealBankDetails(
+                organization.id,
+            );
+            setRevealedBank(r.bank_details ?? '');
+        } catch {
+            setRevealedBank(organization.bank_details ?? '');
+        }
+    }
+    return (
+        <div>
+            <dt>Bank details</dt>
+            <dd>
+                <span className="mono" aria-live="polite">
+                    {revealedBank ?? organization.bank_details ?? '— none —'}
+                </span>{' '}
+                {organization.bank_details && revealedBank === null && (
+                    <button
+                        type="button"
+                        className="button button-sm"
+                        onClick={reveal}
+                    >
+                        Show
+                    </button>
+                )}
+            </dd>
+        </div>
+    );
+}
+
+function OrganizationDetailsCard({
+    organization,
+}: {
+    organization: Organization;
+}) {
+    return (
+        <section className="card" aria-labelledby="org-details-heading">
+            <h2 id="org-details-heading" className="panel-title">
+                Organization details
+            </h2>
+            <dl className="detail-grid">
+                <div>
+                    <dt>Website</dt>
+                    <dd>
+                        {organization.website ? (
+                            <a
+                                href={organization.website}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                {organization.website}
+                            </a>
+                        ) : (
+                            '—'
+                        )}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Industry</dt>
+                    <dd>{organization.industry ?? '—'}</dd>
+                </div>
+                <div>
+                    <dt>Notes</dt>
+                    <dd>{organization.notes ?? '—'}</dd>
+                </div>
+                <div>
+                    <dt>Allowed currencies</dt>
+                    <dd>
+                        {(organization.currencies ?? []).length > 0 ? (
+                            <span className="currency-chips">
+                                {(organization.currencies ?? []).map(
+                                    (currency) => (
+                                        <span
+                                            key={currency}
+                                            className="currency-chip"
+                                        >
+                                            {currency}
+                                        </span>
+                                    ),
+                                )}
+                            </span>
+                        ) : (
+                            '—'
+                        )}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Business address</dt>
+                    <dd>{organization.business_address ?? '—'}</dd>
+                </div>
+                <BankDetailsField organization={organization} />
+                <div>
+                    <dt>Created by</dt>
+                    <dd>{organization.created_by_email ?? '—'}</dd>
+                </div>
+                <div>
+                    <dt>Last updated by</dt>
+                    <dd>{organization.updated_by_email ?? '—'}</dd>
+                </div>
+            </dl>
+        </section>
+    );
+}
 
 export function OrganizationDetailPage() {
     const { id } = useParams<{ id: string }>();
@@ -109,7 +217,8 @@ export function OrganizationDetailPage() {
                 header: 'Value',
                 sortValue: (deal) => deal.value_cents,
                 numeric: true,
-                render: (deal) => formatCurrency(deal.value_cents),
+                render: (deal) =>
+                    formatCurrency(deal.value_cents, deal.currency ?? 'USD'),
             },
             {
                 key: 'expected_close_date',
@@ -212,42 +321,12 @@ export function OrganizationDetailPage() {
 
             {deleteError && <ErrorNotice message={deleteError} />}
 
-            <section className="card" aria-label="Organization details">
-                <dl className="detail-grid">
-                    <div>
-                        <dt>Website</dt>
-                        <dd>
-                            {organization.website ? (
-                                <a
-                                    href={organization.website}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                >
-                                    {organization.website}
-                                </a>
-                            ) : (
-                                '—'
-                            )}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Industry</dt>
-                        <dd>{organization.industry ?? '—'}</dd>
-                    </div>
-                    <div>
-                        <dt>Notes</dt>
-                        <dd>{organization.notes ?? '—'}</dd>
-                    </div>
-                    <div>
-                        <dt>Created by</dt>
-                        <dd>{organization.created_by_email ?? '—'}</dd>
-                    </div>
-                    <div>
-                        <dt>Last updated by</dt>
-                        <dd>{organization.updated_by_email ?? '—'}</dd>
-                    </div>
-                </dl>
-            </section>
+            <OrganizationDetailsCard organization={organization} />
+
+            <AuditSection
+                entityType="organization"
+                entityRef={organization.id}
+            />
 
             <section aria-labelledby="org-contacts-heading">
                 <div className="section-head">

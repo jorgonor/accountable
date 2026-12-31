@@ -129,6 +129,7 @@ describe('App', () => {
             'Contacts',
             'Deals',
             'Pipeline',
+            'Exchange Rates',
             'Recycle bin',
         ]) {
             expect(screen.getByRole('link', { name: label })).toBeDefined();

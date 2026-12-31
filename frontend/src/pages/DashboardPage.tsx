@@ -4,6 +4,7 @@
 // so a deal marked won/lost or a follow-up added/done is reflected).
 
 import { useCallback, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
     api,
     errorMessage,
@@ -35,6 +36,8 @@ import { EmptyState } from '../components/EmptyState';
 import { ErrorNotice } from '../components/ErrorNotice';
 import { PageHeader } from '../components/PageHeader';
 import { useToast } from '../components/Toast';
+import { CurrencySelector } from '../components/CurrencySelector';
+import type { Currency } from '../types';
 
 const METRIC_COLORS: Record<string, string> = {
     'open-pipeline': 'sea',
@@ -93,6 +96,7 @@ interface HeadlineMetricsProps {
     overdueCount: number;
     upcomingCount: number;
     lateDealsCount: number;
+    currency?: Currency;
 }
 
 function HeadlineMetrics({
@@ -105,6 +109,7 @@ function HeadlineMetrics({
     overdueCount,
     upcomingCount,
     lateDealsCount,
+    currency = 'USD',
 }: HeadlineMetricsProps) {
     return (
         <div className="metrics">
@@ -112,7 +117,9 @@ function HeadlineMetrics({
                 className={`metric metric-open-pipeline ${METRIC_COLORS['open-pipeline']}`}
             >
                 <div className="label">Open pipeline</div>
-                <div className="value">{formatCurrency(openPipelineValue)}</div>
+                <div className="value">
+                    {formatCurrency(openPipelineValue, currency)}
+                </div>
                 <div className="delta">
                     {formatNumber(openDealsCount)} open deal
                     {openDealsCount === 1 ? '' : 's'}
@@ -123,7 +130,7 @@ function HeadlineMetrics({
             >
                 <div className="label">Expected revenue</div>
                 <div className="value">
-                    {formatCurrency(openPipelineExpected)}
+                    {formatCurrency(openPipelineExpected, currency)}
                 </div>
                 <div className="delta">value × probability</div>
             </div>
@@ -131,7 +138,9 @@ function HeadlineMetrics({
                 className={`metric metric-won-this-month ${METRIC_COLORS['won-this-month']}`}
             >
                 <div className="label">Won this month</div>
-                <div className="value">{formatCurrency(wonThisMonthCents)}</div>
+                <div className="value">
+                    {formatCurrency(wonThisMonthCents, currency)}
+                </div>
                 <div className="delta">
                     {formatNumber(wonThisMonthCount)} deal won this month
                     {wonThisMonthCount === 1 ? '' : 's'}
@@ -398,20 +407,25 @@ function DashboardPageErrors({
 interface DashboardChartsProps {
     wonByMonth: Array<{ month: string; won_value_cents: number }>;
     funnel: Record<DealStage, number>;
+    currency?: Currency;
 }
 
-function DashboardCharts({ wonByMonth, funnel }: DashboardChartsProps) {
+function DashboardCharts({
+    wonByMonth,
+    funnel,
+    currency = 'USD',
+}: DashboardChartsProps) {
     return (
         <div className="charts">
             <section className="chart-panel">
                 {wonByMonth.length === 0 ? (
                     <EmptyState message="No won revenue yet." />
                 ) : (
-                    <LineChart data={wonByMonth} />
+                    <LineChart data={wonByMonth} currency={currency} />
                 )}
             </section>
             <section className="chart-panel">
-                <BarChart funnel={funnel} />
+                <BarChart funnel={funnel} currency={currency} />
             </section>
         </div>
     );
@@ -485,10 +499,6 @@ function computeOpenDeals(allDeals: Deal[]): Deal[] {
     return allDeals.filter((deal) => isOpenStage(deal.stage));
 }
 
-function computeOpenPipelineValue(openDeals: Deal[]): number {
-    return openDeals.reduce((sum, deal) => sum + deal.value_cents, 0);
-}
-
 function computeLateDeals(allDeals: Deal[]): Deal[] {
     return allDeals.filter((deal) => isDealLate(deal));
 }
@@ -512,9 +522,20 @@ function computeWonThisMonth(
 }
 
 export function DashboardPage() {
-    const dashboard = useResource(() => api.dashboard.list(), []);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const displayCurrency = (
+        searchParams.get('currency') ?? 'USD'
+    ).toUpperCase() as Currency;
+    const dashboard = useResource(
+        () => api.dashboard.list(displayCurrency),
+        [displayCurrency],
+    );
     const deals = useResource(() => api.deals.list(), []);
-    const pipeline = useResource(() => api.pipeline.list(), []);
+    const pipeline = useResource(
+        () => api.pipeline.list(displayCurrency),
+        [displayCurrency],
+    );
+    const rates = useResource(() => api.exchangeRates.list(), []);
     const organizations = useResource(() => api.organizations.list(), []);
     const contacts = useResource(() => api.contacts.list(), []);
     const toast = useToast();
@@ -546,7 +567,18 @@ export function DashboardPage() {
 
     const allDeals = resourceData<Deal>(deals);
     const openDeals = computeOpenDeals(allDeals);
-    const openPipelineValue = computeOpenPipelineValue(openDeals);
+    const rateMap = useMemo(() => {
+        const map: Record<string, number> = { USD: 1 };
+        for (const r of rates.data?.rates ?? []) {
+            if (r.rate !== null) map[r.currency] = r.rate;
+        }
+        return map;
+    }, [rates.data]);
+    const openPipelineValue = openDeals.reduce((sum, deal) => {
+        const from = rateMap[deal.currency ?? 'USD'] ?? 1;
+        const to = rateMap[displayCurrency] ?? 1;
+        return sum + Math.round((deal.value_cents / from) * to);
+    }, 0);
     const lateDeals = computeLateDeals(allDeals);
 
     const today = todayString();
@@ -591,6 +623,16 @@ export function DashboardPage() {
                 title="Dashboard"
                 subtitle="How sales are going at a glance."
             />
+            <CurrencySelector
+                value={displayCurrency}
+                rates={rates.data?.rates ?? null}
+                onChange={(c) => {
+                    const params = new URLSearchParams(searchParams);
+                    if (c === 'USD') params.delete('currency');
+                    else params.set('currency', c);
+                    setSearchParams(params, { replace: true });
+                }}
+            />
 
             <DashboardPageErrors
                 deals={deals}
@@ -609,10 +651,15 @@ export function DashboardPage() {
                 overdueCount={overdue.length}
                 upcomingCount={upcoming.length}
                 lateDealsCount={lateDeals.length}
+                currency={displayCurrency}
             />
 
             {/* Charts side by side. */}
-            <DashboardCharts wonByMonth={wonByMonth} funnel={funnel} />
+            <DashboardCharts
+                wonByMonth={wonByMonth}
+                funnel={funnel}
+                currency={displayCurrency}
+            />
 
             {/* Pipeline at a glance. */}
             <section className="pipeline-section">
@@ -623,7 +670,10 @@ export function DashboardPage() {
                         and expected revenue.
                     </p>
                 </div>
-                <PipelineVisual columns={pipelineColumns(pipeline)} />
+                <PipelineVisual
+                    columns={pipelineColumns(pipeline)}
+                    currency={displayCurrency}
+                />
             </section>
 
             {/* Recent activity and follow-ups side by side. */}

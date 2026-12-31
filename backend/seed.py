@@ -39,6 +39,8 @@ import datetime
 import tomllib
 from pathlib import Path
 
+from sqlalchemy import select
+
 from backend.database import engine, init_db
 from backend import models
 
@@ -962,7 +964,11 @@ def seed() -> None:
     ]
     contacts = _CONTACTS[: _configured_count(counts, "contacts", _CONTACTS)]
     deals = [
-        {**deal, "probability": stage_probability.get(deal["stage"], 0)}
+        {
+            **deal,
+            "probability": stage_probability.get(deal["stage"], 0),
+            "currency": deal.get("currency", "USD"),
+        }
         for deal in _DEALS[: _configured_count(counts, "deals", _DEALS)]
     ]
     activities = _ACTIVITIES[: _configured_count(counts, "activities", _ACTIVITIES)]
@@ -996,6 +1002,12 @@ def seed() -> None:
             conn.execute(models.deals.insert(), deals)
         if activities:
             conn.execute(models.activities.insert(), activities)
+        if organizations:
+            org_ids = conn.execute(select(models.organizations.c.id)).scalars().all()
+            conn.execute(
+                models.organization_currencies.insert(),
+                [{"organization_id": oid, "currency": "USD"} for oid in org_ids],
+            )
 
 
 def seed_if_empty() -> None:

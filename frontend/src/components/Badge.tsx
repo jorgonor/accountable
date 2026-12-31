@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 
-interface BadgeProps {
+export interface BadgeProps {
     children: ReactNode;
     tone?: 'sea' | 'marigold' | 'coral' | 'cerulean' | 'raspberry' | 'neutral';
 }

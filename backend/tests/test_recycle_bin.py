@@ -364,3 +364,20 @@ def test_purge_deal_removes_its_activities(client):
     # The deal's activities were hard-removed with it (they no longer exist).
     bin_after = client.get("/api/recycle-bin").json()
     assert len(bin_after["deals"]) == 0
+
+
+def test_restore_writes_add_and_purge_removes_audit_trail(client):
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
+    client.delete(f"/api/organizations/{org['id']}")
+    client.post(f"/api/recycle-bin/organizations/{org['id']}/restore")
+    entries = client.get(
+        f"/api/audit-log?entity_type=organization&entity_ref={org['id']}"
+    ).json()["entries"]
+    latest = entries[0]
+    assert latest["action"] == "add"
+    client.delete(f"/api/organizations/{org['id']}")
+    client.delete(f"/api/recycle-bin/organizations/{org['id']}/purge")
+    entries = client.get(
+        f"/api/audit-log?entity_type=organization&entity_ref={org['id']}"
+    ).json()["entries"]
+    assert entries == []

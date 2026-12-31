@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, errorMessage } from '../../lib/api';
-import type { Organization } from '../../types';
+import { CURRENCIES } from '../../lib/constants';
+import type { Currency, Organization } from '../../types';
 import { Modal } from '../Modal';
 import { Field } from './Field';
 
@@ -12,6 +13,124 @@ interface OrganizationFormProps {
     organization: Organization | null;
     onClose: () => void;
     onSaved: (organization: Organization) => void;
+}
+
+function loadBankForEdit(
+    orgId: number,
+    apply: (value: string) => void,
+): () => void {
+    let cancelled = false;
+    api.organizations
+        .revealBankDetails(orgId)
+        .then((r) => {
+            if (!cancelled) apply(r.bank_details ?? '');
+        })
+        .catch(() => {
+            // Normal payloads carry only the masked value; if the reveal
+            // read is unavailable the field starts empty.
+        });
+    return () => {
+        cancelled = true;
+    };
+}
+
+function CurrencyCheckboxGroup({
+    selected,
+    error,
+    onToggle,
+}: {
+    selected: Currency[];
+    error: string | null;
+    onToggle: (c: Currency) => void;
+}) {
+    return (
+        <fieldset className="currency-checkbox-group">
+            <legend>Allowed currencies</legend>
+            <div className="currency-options">
+                {CURRENCIES.map((currency) => {
+                    const checked = selected.includes(currency);
+                    return (
+                        <label
+                            key={currency}
+                            className={`currency-option${checked ? '' : ' off'}`}
+                        >
+                            <input
+                                type="checkbox"
+                                name="currencies"
+                                value={currency}
+                                checked={checked}
+                                onChange={() => onToggle(currency)}
+                            />{' '}
+                            {currency}
+                        </label>
+                    );
+                })}
+            </div>
+            <p className="field-hint">
+                Select at least one currency. A currency cannot be removed while
+                a deal uses it.
+            </p>
+            {error && (
+                <p className="form-error" role="alert">
+                    {error}
+                </p>
+            )}
+        </fieldset>
+    );
+}
+
+function orgPayload(values: {
+    name: string;
+    website: string;
+    industry: string;
+    notes: string;
+    businessAddress: string;
+    bankDetails: string;
+    currencies: Currency[];
+}) {
+    const blank = (v: string) => (v.trim() === '' ? null : v.trim());
+    return {
+        name: values.name.trim(),
+        website: blank(values.website),
+        industry: blank(values.industry),
+        notes: blank(values.notes),
+        business_address: blank(values.businessAddress),
+        bank_details: blank(values.bankDetails),
+        currencies: values.currencies,
+    };
+}
+
+function applyOrganization(
+    organization: Organization | null,
+    s: {
+        setName: (v: string) => void;
+        setWebsite: (v: string) => void;
+        setIndustry: (v: string) => void;
+        setNotes: (v: string) => void;
+        setBusinessAddress: (v: string) => void;
+        setBankDetails: (v: string) => void;
+        setCurrencies: (v: Currency[]) => void;
+        setCurrencyError: (v: string | null) => void;
+        setNameError: (v: string | null) => void;
+        setError: (v: string | null) => void;
+        setSaving: (v: boolean) => void;
+    },
+) {
+    s.setName(organization?.name ?? '');
+    s.setWebsite(organization?.website ?? '');
+    s.setIndustry(organization?.industry ?? '');
+    s.setNotes(organization?.notes ?? '');
+    s.setBusinessAddress(organization?.business_address ?? '');
+    s.setBankDetails('');
+    s.setCurrencies(
+        organization?.currencies && organization.currencies.length > 0
+            ? organization.currencies
+            : ['USD'],
+    );
+    s.setCurrencyError(null);
+    s.setNameError(null);
+    s.setError(null);
+    s.setSaving(false);
 }
 
 export function OrganizationForm({
@@ -24,23 +143,49 @@ export function OrganizationForm({
     const [website, setWebsite] = useState('');
     const [industry, setIndustry] = useState('');
     const [notes, setNotes] = useState('');
+    const [businessAddress, setBusinessAddress] = useState('');
+    const [bankDetails, setBankDetails] = useState('');
+    const [currencies, setCurrencies] = useState<Currency[]>(['USD']);
+    const [currencyError, setCurrencyError] = useState<string | null>(null);
     const [nameError, setNameError] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         if (!open) return;
-        setName(organization?.name ?? '');
-        setWebsite(organization?.website ?? '');
-        setIndustry(organization?.industry ?? '');
-        setNotes(organization?.notes ?? '');
-        setNameError(null);
-        setError(null);
-        setSaving(false);
+        applyOrganization(organization, {
+            setName,
+            setWebsite,
+            setIndustry,
+            setNotes,
+            setBusinessAddress,
+            setBankDetails,
+            setCurrencies,
+            setCurrencyError,
+            setNameError,
+            setError,
+            setSaving,
+        });
+        if (organization) {
+            return loadBankForEdit(organization.id, setBankDetails);
+        }
     }, [open, organization]);
+
+    function toggleCurrency(currency: Currency) {
+        setCurrencies((prev) =>
+            prev.includes(currency)
+                ? prev.filter((c) => c !== currency)
+                : [...prev, currency],
+        );
+    }
 
     async function handleSubmit(event: FormEvent) {
         event.preventDefault();
+        if (currencies.length === 0) {
+            setCurrencyError('Tick at least one currency.');
+            return;
+        }
+        setCurrencyError(null);
         if (name.trim() === '') {
             setNameError('Name is required.');
             return;
@@ -48,12 +193,15 @@ export function OrganizationForm({
         setNameError(null);
         setError(null);
         setSaving(true);
-        const payload = {
-            name: name.trim(),
-            website: website.trim() === '' ? null : website.trim(),
-            industry: industry.trim() === '' ? null : industry.trim(),
-            notes: notes.trim() === '' ? null : notes.trim(),
-        };
+        const payload = orgPayload({
+            name,
+            website,
+            industry,
+            notes,
+            businessAddress,
+            bankDetails,
+            currencies,
+        });
         try {
             const saved = organization
                 ? await api.organizations.update(organization.id, payload)
@@ -122,6 +270,35 @@ export function OrganizationForm({
                         onChange={(event) => setNotes(event.target.value)}
                     />
                 </Field>
+                <Field label="Business address" htmlFor="org-business-address">
+                    <textarea
+                        id="org-business-address"
+                        name="business_address"
+                        rows={3}
+                        value={businessAddress}
+                        onChange={(event) =>
+                            setBusinessAddress(event.target.value)
+                        }
+                    />
+                </Field>
+                <Field
+                    label="Bank details"
+                    htmlFor="org-bank-details"
+                    hint="Bank details are shown masked outside this form. They are revealed by a secure call when you open this form."
+                >
+                    <textarea
+                        id="org-bank-details"
+                        name="bank_details"
+                        rows={3}
+                        value={bankDetails}
+                        onChange={(event) => setBankDetails(event.target.value)}
+                    />
+                </Field>
+                <CurrencyCheckboxGroup
+                    selected={currencies}
+                    error={currencyError}
+                    onToggle={toggleCurrency}
+                />
                 <div className="form-actions">
                     <button type="button" className="button" onClick={onClose}>
                         Cancel

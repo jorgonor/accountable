@@ -78,6 +78,28 @@ def test_delete_already_soft_deleted_contact(client):
     assert "fix" in resp.json()["detail"]
 
 
+def test_contact_audit_entries_per_field(client):
+    org = client.post("/api/organizations", json={"name": "Acme"}).json()
+    contact = client.post(
+        "/api/contacts",
+        json={
+            "organization_id": org["id"],
+            "name": "Dana",
+            "status": "lead",
+            "email": "d@x.example",
+        },
+    ).json()
+    client.patch(f"/api/contacts/{contact['id']}", json={"status": "qualified"})
+    client.delete(f"/api/contacts/{contact['id']}")
+    entries = client.get(
+        f"/api/audit-log?entity_type=contact&entity_ref={contact['id']}"
+    ).json()["entries"]
+    by = {(e["field"], e["action"]) for e in entries}
+    assert ("name", "add") in by
+    assert ("status", "edit") in by
+    assert ("status", "remove") in by
+
+
 def _count(table):
     with engine.connect() as conn:
         return len(conn.execute(table.select()).mappings().all())

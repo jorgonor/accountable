@@ -18,6 +18,7 @@ import {
 } from '../../lib/constants';
 import { formatCurrency } from '../../lib/format';
 import { useToast } from '../Toast';
+import type { Currency } from '../../types';
 import type { Deal, DealStage } from '../../types';
 import { PipelineColumn } from './PipelineColumn';
 import { DealForm } from '../forms/DealForm';
@@ -46,9 +47,17 @@ function emptyColumns(): Record<DealStage, Deal[]> {
     return result;
 }
 
-export function PipelineBoard() {
+export function PipelineBoard({
+    displayCurrency = 'USD',
+}: {
+    displayCurrency?: Currency;
+}) {
     const toast = useToast();
-    const pipeline = useResource(() => api.pipeline.list(), []);
+    const pipeline = useResource(
+        () => api.pipeline.list(displayCurrency),
+        [displayCurrency],
+    );
+    const rates = useResource(() => api.exchangeRates.list(), []);
     const organizations = useResource(() => api.organizations.list(), []);
     // The Add-deal form's "Main contact" dropdown lists contacts, filtered by
     // the chosen organization (DealForm does the filtering).
@@ -74,17 +83,39 @@ export function PipelineBoard() {
         }
     }, [pipeline.data]);
 
+    const rateMap = useMemo(() => {
+        const map: Record<string, number> = { USD: 1 };
+        for (const r of rates.data?.rates ?? []) {
+            if (r.rate !== null) map[r.currency] = r.rate;
+        }
+        return map;
+    }, [rates.data]);
+    const convertCents = useCallback(
+        (cents: number, from: string) => {
+            const fromRate = rateMap[from] ?? 1;
+            const toRate = rateMap[displayCurrency] ?? 1;
+            return Math.round((cents / fromRate) * toRate);
+        },
+        [rateMap, displayCurrency],
+    );
     const columnTotals = useMemo(
         () =>
             Object.fromEntries(
                 DEAL_STAGES.map((stage) => {
                     const deals = columns[stage];
                     const value = deals.reduce(
-                        (sum, d) => sum + d.value_cents,
+                        (sum, d) =>
+                            sum +
+                            convertCents(d.value_cents, d.currency ?? 'USD'),
                         0,
                     );
                     const expected = deals.reduce(
-                        (sum, d) => sum + expectedRevenueCents(d),
+                        (sum, d) =>
+                            sum +
+                            convertCents(
+                                expectedRevenueCents(d),
+                                d.currency ?? 'USD',
+                            ),
                         0,
                     );
                     return [
@@ -93,7 +124,7 @@ export function PipelineBoard() {
                     ] as const;
                 }),
             ),
-        [columns],
+        [columns, convertCents],
     );
 
     const boardTotalValue = useMemo(
@@ -392,18 +423,18 @@ export function PipelineBoard() {
                     <span className="total-label">Board total value</span>
                     <span
                         className="total-value"
-                        aria-label={`Board total value, ${formatCurrency(boardTotalValue)}`}
+                        aria-label={`Board total value, ${formatCurrency(boardTotalValue, displayCurrency)}`}
                     >
-                        {formatCurrency(boardTotalValue)}
+                        {formatCurrency(boardTotalValue, displayCurrency)}
                     </span>
                 </div>
                 <div className="total">
                     <span className="total-label">Expected revenue</span>
                     <span
                         className="total-value"
-                        aria-label={`Expected revenue, ${formatCurrency(boardTotalExpected)}`}
+                        aria-label={`Expected revenue, ${formatCurrency(boardTotalExpected, displayCurrency)}`}
                     >
-                        {formatCurrency(boardTotalExpected)}
+                        {formatCurrency(boardTotalExpected, displayCurrency)}
                     </span>
                 </div>
             </section>
@@ -433,6 +464,7 @@ export function PipelineBoard() {
                         onCardDrop={handleCardDrop}
                         onNextStage={handleNextStage}
                         onAddDeal={() => handleAddDeal(stage)}
+                        currency={displayCurrency}
                     />
                 ))}
             </div>

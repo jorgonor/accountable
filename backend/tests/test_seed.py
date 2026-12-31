@@ -120,6 +120,44 @@ def test_seed_attributes_records_to_seed_user():
         assert record["updated_by_id"] == seed_user_id
 
 
+def test_seed_usd_currencies_and_usd_deals():
+    seed()
+    with engine.connect() as conn:
+        currencies = (
+            conn.execute(models.organization_currencies.select()).mappings().all()
+        )
+        org_ids = {r["organization_id"] for r in currencies}
+        orgs = conn.execute(models.organizations.select()).mappings().all()
+        deals = conn.execute(models.deals.select()).mappings().all()
+    assert org_ids == {o["id"] for o in orgs}
+    assert all(r["currency"] == "USD" for r in currencies)
+    assert all(d["currency"] == "USD" for d in deals)
+
+
+def test_seed_reset_clears_rates_and_audit():
+    seed()
+    with engine.begin() as conn:
+        conn.execute(models.exchange_rates.insert().values(currency="EUR", rate=0.9))
+        conn.execute(
+            models.audit_log.insert().values(
+                entity_type="organization",
+                entity_ref="1",
+                action="add",
+                field="name",
+                previous_value=None,
+                new_value="X",
+            )
+        )
+    seed()
+    with engine.connect() as conn:
+        assert conn.execute(models.exchange_rates.select()).mappings().all() == []
+        assert conn.execute(models.audit_log.select()).mappings().all() == []
+        currencies = (
+            conn.execute(models.organization_currencies.select()).mappings().all()
+        )
+    assert currencies and all(r["currency"] == "USD" for r in currencies)
+
+
 def test_seed_reset_keeps_exactly_one_user():
     seed()
     seed()

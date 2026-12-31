@@ -7,6 +7,7 @@ import {
     formatDateTime,
     formatNumber,
     formatPercent,
+    formatRate,
     todayString,
 } from '../src/lib/format';
 
@@ -21,6 +22,12 @@ describe('formatCurrency', () => {
 
     test('formats whole dollars', () => {
         expect(formatCurrency(7500000)).toBe('$75,000.00');
+    });
+
+    test('honours the passed currency with at most two decimal digits', () => {
+        expect(formatCurrency(1234567, 'EUR')).toContain('12,345.67');
+        expect(formatCurrency(1234567, 'EUR')).not.toMatch(/\.\d{3,}/);
+        expect(formatCurrency(100050, 'GBP')).toContain('1,000.50');
     });
 
     test('formats small amounts', () => {
@@ -70,5 +77,14 @@ describe('todayString', () => {
         expect(todayString()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         const now = new Date();
         expect(todayString().startsWith(String(now.getFullYear()))).toBe(true);
+    });
+});
+
+describe('formatRate', () => {
+    test('formats rates and unset distinctly from zero', () => {
+        expect(formatRate(0.92)).toBe('0.92');
+        expect(formatRate(1)).toBe('1');
+        expect(formatRate(null)).toBe('Not set');
+        expect(formatRate(0)).toBe('0');
     });
 });

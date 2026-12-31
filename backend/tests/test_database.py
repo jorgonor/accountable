@@ -4,7 +4,13 @@ from sqlalchemy import create_engine, inspect, text
 
 import pytest
 
-from backend.database import engine, is_testing, migrate_attribution_columns
+from backend.database import (
+    engine,
+    init_db,
+    is_testing,
+    migrate_attribution_columns,
+    migrate_payments_multi_currency,
+)
 from backend import models
 
 
@@ -166,3 +172,75 @@ def test_migration_adds_attribution_columns_to_old_database(tmp_path):
     migrate_attribution_columns(old_engine)
     columns = {c["name"] for c in inspect(old_engine).get_columns("organizations")}
     assert {"created_by_id", "updated_by_id"} <= columns
+
+
+_OLD_DEALS_DDL = """
+CREATE TABLE deals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    organization_id INTEGER NOT NULL REFERENCES organizations(id),
+    contact_id INTEGER,
+    name VARCHAR NOT NULL,
+    stage VARCHAR NOT NULL,
+    value_cents INTEGER NOT NULL,
+    probability INTEGER NOT NULL,
+    expected_close_date DATE,
+    actual_close_date DATE,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_by_id INTEGER REFERENCES users(id),
+    updated_by_id INTEGER REFERENCES users(id),
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    deleted_at DATETIME
+)
+"""
+
+
+def test_migration_adds_payments_columns_and_backfills_usd(tmp_path):
+    db_path = tmp_path / "old2.db"
+    old_engine = create_engine(f"sqlite:///{db_path}")
+    with old_engine.begin() as conn:
+        conn.execute(text(_OLD_ORGANIZATIONS_DDL))
+        conn.execute(text(_OLD_USERS_DDL))
+        conn.execute(text(_OLD_DEALS_DDL))
+        conn.execute(
+            text(
+                "INSERT INTO organizations (name, created_at, updated_at) "
+                "VALUES ('Old Co', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO deals (organization_id, name, stage, value_cents, "
+                "probability, position, created_at, updated_at) VALUES "
+                "(1, 'Old Deal', 'new', 1000, 10, 1, "
+                "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            )
+        )
+    models.metadata.create_all(old_engine)
+    migrate_payments_multi_currency(old_engine)
+
+    org_cols = {c["name"] for c in inspect(old_engine).get_columns("organizations")}
+    assert {"business_address", "bank_details"} <= org_cols
+    deal_cols = {c["name"] for c in inspect(old_engine).get_columns("deals")}
+    assert "currency" in deal_cols
+    with old_engine.connect() as conn:
+        assert conn.execute(text("SELECT currency FROM deals")).scalar_one() == "USD"
+        rows = conn.execute(text("SELECT currency FROM organization_currencies")).all()
+        assert [r[0] for r in rows] == ["USD"]
+    # Idempotent re-run must not duplicate the USD backfill row.
+    migrate_payments_multi_currency(old_engine)
+    with old_engine.connect() as conn:
+        assert (
+            len(conn.execute(text("SELECT * FROM organization_currencies")).all()) == 1
+        )
+
+
+def test_init_db_idempotent_rerun():
+    init_db()
+    init_db()
+    # New tables/columns exist on the live test engine.
+    names = set(inspect(engine).get_table_names())
+    assert {"organization_currencies", "exchange_rates", "audit_log"} <= names
+    org_cols = {c["name"] for c in inspect(engine).get_columns("organizations")}
+    assert {"business_address", "bank_details"} <= org_cols
+    assert "currency" in {c["name"] for c in inspect(engine).get_columns("deals")}

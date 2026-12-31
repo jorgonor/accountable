@@ -45,9 +45,12 @@ def global_search(q: str = Query(default="")):
     if not term:
         return result
     with engine.connect() as conn:
-        result["organizations"] = _search(
+        from backend.api.organizations import serialize_organizations
+
+        org_rows = _search(
             conn, models.organizations, [models.organizations.c.name], term
         )
+        result["organizations"] = serialize_organizations(org_rows, conn=conn)
         result["contacts"] = _search(
             conn,
             models.contacts,

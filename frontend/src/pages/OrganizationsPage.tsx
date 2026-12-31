@@ -70,6 +70,42 @@ export function OrganizationsPage() {
                 ),
             },
             {
+                key: 'currencies',
+                header: 'Currencies',
+                sortValue: (org) => (org.currencies ?? []).join(', '),
+                render: (org) =>
+                    (org.currencies ?? []).length > 0 ? (
+                        <span className="currency-chips">
+                            {(org.currencies ?? []).map((currency) => (
+                                <span key={currency} className="currency-chip">
+                                    {currency}
+                                </span>
+                            ))}
+                        </span>
+                    ) : (
+                        '—'
+                    ),
+            },
+            {
+                key: 'business_address',
+                header: 'Business address',
+                render: (org) => (
+                    <span className="truncate">
+                        {org.business_address ?? '—'}
+                    </span>
+                ),
+            },
+            {
+                key: 'bank_details',
+                header: 'Bank details',
+                render: (org) =>
+                    org.bank_details ? (
+                        <span className="mono">{org.bank_details}</span>
+                    ) : (
+                        <span className="muted">— none —</span>
+                    ),
+            },
+            {
                 key: 'created_by',
                 header: 'Created by',
                 sortValue: (org) => (org.created_by_email ?? '').toLowerCase(),
@@ -178,6 +214,12 @@ export function OrganizationsPage() {
                     )}
                 />
             )}
+
+            <p className="table-hint">
+                Business addresses are shown in full. Bank details show only the
+                last four characters; reveal is available on the organization
+                detail page.
+            </p>
 
             <OrganizationForm
                 open={formOpen}

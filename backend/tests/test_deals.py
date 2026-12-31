@@ -144,3 +144,68 @@ def test_delete_already_soft_deleted_deal(client):
     resp = client.delete(f"/api/deals/{deal['id']}")
     assert resp.status_code == 404
     assert "fix" in resp.json()["detail"]
+
+
+def test_deal_currency_defaults_usd_and_refused_without_allowance_or_rate(client):
+    org = client.post(
+        "/api/organizations", json={"name": "Acme", "currencies": ["USD"]}
+    ).json()
+    deal = client.post(
+        "/api/deals",
+        json={
+            "organization_id": org["id"],
+            "name": "D",
+            "stage": "new",
+            "value_cents": 100,
+            "probability": 1,
+        },
+    ).json()
+    assert deal["currency"] == "USD"
+    # EUR not allowed for org.
+    resp = client.post(
+        "/api/deals",
+        json={
+            "organization_id": org["id"],
+            "name": "E",
+            "stage": "new",
+            "value_cents": 100,
+            "probability": 1,
+            "currency": "EUR",
+        },
+    )
+    assert resp.status_code == 422
+    assert "fix" in resp.json()["detail"]
+    # EUR allowed but no rate yet.
+    org2 = client.post(
+        "/api/organizations", json={"name": "B", "currencies": ["USD", "EUR"]}
+    ).json()
+    resp = client.post(
+        "/api/deals",
+        json={
+            "organization_id": org2["id"],
+            "name": "E",
+            "stage": "new",
+            "value_cents": 100,
+            "probability": 1,
+            "currency": "EUR",
+        },
+    )
+    assert resp.status_code == 422
+    assert "rate" in resp.json()["detail"]["fix"].lower()
+    # With a rate it succeeds; patching currency to a not-allowed one is refused.
+    client.put("/api/exchange-rates/EUR", json={"rate": 0.92})
+    ok = client.post(
+        "/api/deals",
+        json={
+            "organization_id": org2["id"],
+            "name": "E",
+            "stage": "new",
+            "value_cents": 100,
+            "probability": 1,
+            "currency": "EUR",
+        },
+    )
+    assert ok.status_code == 201
+    assert ok.json()["currency"] == "EUR"
+    resp = client.patch(f"/api/deals/{deal['id']}", json={"currency": "EUR"})
+    assert resp.status_code == 422

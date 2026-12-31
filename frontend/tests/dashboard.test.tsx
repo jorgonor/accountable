@@ -27,6 +27,7 @@ function deal(partial: Partial<Deal> & { id: number }): Deal {
         contact_id: null,
         name: 'Deal',
         stage: 'new',
+        currency: 'USD',
         value_cents: 100000,
         probability: 10,
         expected_close_date: null,
@@ -220,6 +221,14 @@ function renderDashboard(routes: Record<string, unknown>) {
         'GET /pipeline': pipelineData,
         'GET /organizations': orgs,
         'GET /contacts': [],
+        'GET /exchange-rates': {
+            rates: [
+                { currency: 'USD', rate: 1 },
+                { currency: 'EUR', rate: 0.92 },
+                { currency: 'CHF', rate: null },
+                { currency: 'GBP', rate: null },
+            ],
+        },
         ...routes,
     };
     const fetchMock = vi.fn(
@@ -416,5 +425,31 @@ describe('DashboardPage', () => {
         expect(screen.getByText(/no deals in the pipeline/i)).toBeDefined();
         // Zero-value metrics still render without breaking (all three are $0.00).
         expect(screen.getAllByText(/\$0\.00/).length).toBeGreaterThanOrEqual(3);
+    });
+});
+
+describe('Dashboard display currency', () => {
+    test('selector offers only rated currencies and selection is requested in the URL', async () => {
+        const fetchMock = await renderDashboardReady({});
+        const select = (await screen.findByLabelText(
+            'Display currency',
+        )) as HTMLSelectElement;
+        await waitFor(() =>
+            expect(Array.from(select.options).map((o) => o.value)).toContain(
+                'EUR',
+            ),
+        );
+        expect(Array.from(select.options).map((o) => o.value)).not.toContain(
+            'CHF',
+        );
+        expect(Array.from(select.options).map((o) => o.value)).toContain('USD');
+        fireEvent.change(select, { target: { value: 'EUR' } });
+        await waitFor(() => {
+            expect(
+                fetchMock.mock.calls.some((c) =>
+                    String(c[0]).includes('currency=EUR'),
+                ),
+            ).toBe(true);
+        });
     });
 });

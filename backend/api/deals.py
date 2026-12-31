@@ -22,7 +22,9 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, update
 
+from backend.api import audit as audit_module
 from backend.api.attribution import attributed, attributed_many
+from backend.api.currencies import validate_deal_currency
 from backend.api.search import ilike_any
 from backend.auth import get_current_user
 from backend.database import engine
@@ -55,6 +57,7 @@ _UPDATABLE_FIELDS = (
     "stage",
     "value_cents",
     "probability",
+    "currency",
     "expected_close_date",
     "actual_close_date",
     "position",
@@ -194,6 +197,7 @@ def create_deal(payload: dict, user: dict = Depends(get_current_user)):
                 "fix": "Provide the position as an integer, or omit it to append.",
             },
         )
+    currency = payload.get("currency") or "USD"
     now = datetime.now()
     values = {
         "organization_id": organization_id,
@@ -202,6 +206,7 @@ def create_deal(payload: dict, user: dict = Depends(get_current_user)):
         "stage": stage,
         "value_cents": value_cents,
         "probability": probability,
+        "currency": currency,
         "expected_close_date": _parse_date(payload.get("expected_close_date")),
         "actual_close_date": _parse_date(payload.get("actual_close_date")),
         "position": position,
@@ -211,6 +216,7 @@ def create_deal(payload: dict, user: dict = Depends(get_current_user)):
         "updated_at": now,
     }
     with engine.begin() as conn:
+        validate_deal_currency(conn, organization_id, currency)
         if values["position"] is None:
             # New deals join the end of their stage column: positions are a
             # dense 1..N sequence per stage.
@@ -226,6 +232,26 @@ def create_deal(payload: dict, user: dict = Depends(get_current_user)):
         if pk is None:
             raise _not_found("Deal")
         deal_id = pk[0]
+        audit_module.audit_create(
+            conn,
+            user["id"],
+            "deal",
+            deal_id,
+            {
+                k: values.get(k)
+                for k in (
+                    "name",
+                    "organization_id",
+                    "contact_id",
+                    "stage",
+                    "currency",
+                    "value_cents",
+                    "probability",
+                    "expected_close_date",
+                    "actual_close_date",
+                )
+            },
+        )
         row = (
             conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()
         )
@@ -321,8 +347,20 @@ def update_deal(deal_id: int, payload: dict, user: dict = Depends(get_current_us
         if deal is None:
             raise _not_found("Deal")
 
+        deal = dict(deal)
         previous_stage = deal["stage"]
         stage_changed = "stage" in fields and fields["stage"] != previous_stage
+
+        if "organization_id" in fields or "currency" in fields:
+            validate_deal_currency(
+                conn,
+                fields.get("organization_id", deal["organization_id"]),
+                fields.get("currency", deal.get("currency") or "USD"),
+            )
+        if stage_changed and "probability" not in fields:
+            fields["probability"] = STAGE_DEFAULT_PROBABILITY.get(
+                fields["stage"], deal.get("probability", 0)
+            )
 
         fields["updated_by_id"] = user["id"]
         fields["updated_at"] = now
@@ -342,10 +380,6 @@ def update_deal(deal_id: int, payload: dict, user: dict = Depends(get_current_us
         # spuriously create an activity.
         if stage_changed:
             new_stage = fields["stage"]
-            if "probability" not in fields:
-                fields["probability"] = STAGE_DEFAULT_PROBABILITY.get(
-                    new_stage, deal.get("probability", 0)
-                )
             conn.execute(
                 _ACTIVITIES.insert().values(
                     contact_id=None,
@@ -383,6 +417,15 @@ def update_deal(deal_id: int, payload: dict, user: dict = Depends(get_current_us
         )
         if row is None:
             raise _not_found("Deal")
+        audit_module.audit_edit(
+            conn,
+            user["id"],
+            "deal",
+            deal_id,
+            deal,
+            dict(row),
+            [k for k in fields.keys() if k not in ("updated_by_id", "updated_at")],
+        )
     return attributed(row)
 
 
@@ -415,6 +458,26 @@ def delete_deal(deal_id: int, user: dict = Depends(get_current_user)):
             update(TABLE)
             .where(TABLE.c.id == deal_id)
             .values(deleted_at=now, updated_at=now, **attribution)
+        )
+        audit_module.audit_remove(
+            conn,
+            user["id"],
+            "deal",
+            deal_id,
+            {
+                k: dict(deal).get(k)
+                for k in (
+                    "name",
+                    "organization_id",
+                    "contact_id",
+                    "stage",
+                    "currency",
+                    "value_cents",
+                    "probability",
+                    "expected_close_date",
+                    "actual_close_date",
+                )
+            },
         )
         deal = (
             conn.execute(select(TABLE).where(TABLE.c.id == deal_id)).mappings().first()

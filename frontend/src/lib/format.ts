@@ -3,19 +3,35 @@
 
 const LOCALE = 'en-US';
 
-let currencyFormatter: Intl.NumberFormat | null = null;
+const currencyFormatters = new Map<string, Intl.NumberFormat>();
 let numberFormatter: Intl.NumberFormat | null = null;
 let percentFormatter: Intl.NumberFormat | null = null;
 let dateFormatter: Intl.DateTimeFormat | null = null;
 let dateTimeFormatter: Intl.DateTimeFormat | null = null;
 
-// Deal values are stored as integer cents; money is always shown with currency.
-export function formatCurrency(cents: number): string {
-    currencyFormatter ??= new Intl.NumberFormat(LOCALE, {
-        style: 'currency',
-        currency: 'USD',
-    });
-    return currencyFormatter.format(cents / 100);
+// Deal values are stored as integer minor units of the deal/display currency.
+export function formatCurrency(
+    cents: number,
+    currency: string = 'USD',
+): string {
+    let formatter = currencyFormatters.get(currency);
+    if (!formatter) {
+        formatter = new Intl.NumberFormat(LOCALE, {
+            style: 'currency',
+            currency,
+            maximumFractionDigits: 2,
+        });
+        currencyFormatters.set(currency, formatter);
+    }
+    return formatter.format(cents / 100);
+}
+
+export function formatRate(rate: number | null | undefined): string {
+    if (rate === null || rate === undefined) return 'Not set';
+    return new Intl.NumberFormat(LOCALE, {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 6,
+    }).format(rate);
 }
 
 export function formatNumber(value: number): string {

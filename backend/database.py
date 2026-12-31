@@ -142,3 +142,52 @@ def init_db() -> None:
         ensure_parent_dir(database_path())
     metadata.create_all(engine)
     migrate_attribution_columns(engine)
+    migrate_payments_multi_currency(engine)
+
+
+def migrate_payments_multi_currency(engine: Engine) -> None:
+    """Add multi-currency and organization address/bank columns to an older database,
+    and backfill USD allowed currencies and deal currencies.
+    """
+    inspector = inspect(engine)
+    table_names = set(inspector.get_table_names())
+
+    with engine.begin() as conn:
+        if "organizations" in table_names:
+            cols = {c["name"] for c in inspector.get_columns("organizations")}
+            if "business_address" not in cols:
+                conn.execute(
+                    text("ALTER TABLE organizations ADD COLUMN business_address TEXT")
+                )
+            if "bank_details" not in cols:
+                conn.execute(
+                    text("ALTER TABLE organizations ADD COLUMN bank_details TEXT")
+                )
+
+        if "deals" in table_names:
+            cols = {c["name"] for c in inspector.get_columns("deals")}
+            if "currency" not in cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE deals ADD COLUMN currency TEXT "
+                        "NOT NULL DEFAULT 'USD'"
+                    )
+                )
+            else:
+                conn.execute(
+                    text(
+                        "UPDATE deals SET currency = 'USD' "
+                        "WHERE currency IS NULL OR currency = ''"
+                    )
+                )
+
+    if "organizations" in table_names and "organization_currencies" in table_names:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO organization_currencies (organization_id, currency) "
+                    "SELECT id, 'USD' FROM organizations "
+                    "WHERE id NOT IN (SELECT organization_id "
+                    "FROM organization_currencies WHERE currency = 'USD')"
+                )
+            )

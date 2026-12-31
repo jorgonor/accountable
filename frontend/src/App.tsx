@@ -8,6 +8,7 @@ import { ContactDetailPage } from './pages/ContactDetailPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DealDetailPage } from './pages/DealDetailPage';
 import { DealsPage } from './pages/DealsPage';
+import { ExchangeRatesPage } from './pages/ExchangeRatesPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OrganizationDetailPage } from './pages/OrganizationDetailPage';
 import { OrganizationsPage } from './pages/OrganizationsPage';
@@ -44,6 +45,10 @@ export default function App() {
                         <Route path="/deals" element={<DealsPage />} />
                         <Route path="/deals/:id" element={<DealDetailPage />} />
                         <Route path="/pipeline" element={<PipelinePage />} />
+                        <Route
+                            path="/exchange-rates"
+                            element={<ExchangeRatesPage />}
+                        />
                         <Route
                             path="/recycle-bin"
                             element={<RecycleBinPage />}

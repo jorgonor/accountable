@@ -13,10 +13,12 @@ import { EmptyState } from '../EmptyState';
 interface PipelineColumnPayload {
     stage: string;
     deals: Deal[];
+    total_value_cents?: number;
 }
 
 interface PipelineVisualProps {
     columns: PipelineColumnPayload[];
+    currency?: string;
 }
 
 function columnTotals(deals: Deal[]): { value: number; expected: number } {
@@ -25,7 +27,10 @@ function columnTotals(deals: Deal[]): { value: number; expected: number } {
     return { value, expected };
 }
 
-export function PipelineVisual({ columns }: PipelineVisualProps) {
+export function PipelineVisual({
+    columns,
+    currency = 'USD',
+}: PipelineVisualProps) {
     const ordered = [...columns].sort(
         (a, b) =>
             (STAGE_ORDER[a.stage as DealStage] ?? 99) -
@@ -49,7 +54,9 @@ export function PipelineVisual({ columns }: PipelineVisualProps) {
             <div className="pv-cols">
                 {ordered.map((column) => {
                     const deals = column.deals;
-                    const { value, expected } = columnTotals(deals);
+                    const totals = columnTotals(deals);
+                    const value = column.total_value_cents ?? totals.value;
+                    const expected = totals.expected;
                     return (
                         <div
                             key={column.stage}
@@ -70,13 +77,16 @@ export function PipelineVisual({ columns }: PipelineVisualProps) {
                                 >
                                     <div className="name">{deal.name}</div>
                                     <div className="val">
-                                        {formatCurrency(deal.value_cents)}
+                                        {formatCurrency(
+                                            deal.value_cents,
+                                            deal.currency ?? 'USD',
+                                        )}
                                     </div>
                                 </div>
                             ))}
                             <div className="pv-tot">
-                                {formatCurrency(value)} {'·'} exp.{' '}
-                                {formatCurrency(expected)}
+                                {formatCurrency(value, currency)} {'·'} exp.{' '}
+                                {formatCurrency(expected, currency)}
                             </div>
                         </div>
                     );
@@ -102,7 +112,12 @@ export function PipelineVisualBoard() {
     const pipeline = useResource(() => api.pipeline.list(), []);
     if (pipeline.error) return null;
     if (pipeline.loading || !pipeline.data) return null;
-    return <PipelineVisual columns={pipeline.data.columns} />;
+    return (
+        <PipelineVisual
+            columns={pipeline.data.columns}
+            currency={pipeline.data.currency ?? 'USD'}
+        />
+    );
 }
 
 export default PipelineVisual;

@@ -101,7 +101,8 @@ export function DealsPage() {
                 header: 'Value',
                 sortValue: (deal) => deal.value_cents,
                 numeric: true,
-                render: (deal) => formatCurrency(deal.value_cents),
+                render: (deal) =>
+                    formatCurrency(deal.value_cents, deal.currency ?? 'USD'),
             },
             {
                 key: 'probability',

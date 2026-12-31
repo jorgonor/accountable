@@ -151,3 +151,71 @@ describe('api client authentication', () => {
         expect(getSession()).toBeNull();
     });
 });
+
+describe('multi-currency and audit client methods', () => {
+    test('exchange rates list, save, preview and import', async () => {
+        const fetchMock = mockFetch({
+            'GET /exchange-rates': {
+                rates: [
+                    { currency: 'USD', rate: 1 },
+                    { currency: 'EUR', rate: null },
+                ],
+            },
+            'PUT /exchange-rates/EUR': { rates: [] },
+            'POST /exchange-rates/preview-import': { currencies: [] },
+            'POST /exchange-rates/import': { rates: [] },
+        });
+        await api.exchangeRates.list();
+        await api.exchangeRates.save('EUR', 0.92);
+        await api.exchangeRates.previewImport();
+        await api.exchangeRates.importRates({ EUR: 0.92 });
+        const urls = fetchMock.mock.calls.map(
+            (c) =>
+                `${String((c[1] as RequestInit)?.method ?? 'GET')} ${String(c[0])}`,
+        );
+        expect(urls).toContain('GET /api/exchange-rates');
+        expect(urls).toContain('PUT /api/exchange-rates/EUR');
+        expect(urls).toContain('POST /api/exchange-rates/preview-import');
+        expect(urls).toContain('POST /api/exchange-rates/import');
+    });
+
+    test('audit list, bank reveal and organization bank reveal', async () => {
+        const fetchMock = mockFetch({
+            'GET /audit-log': { entries: [], total: 0, page: 1, per_page: 20 },
+            'GET /audit-log/7/bank-details': {
+                id: 7,
+                previous_value: null,
+                new_value: 'full',
+            },
+            'GET /organizations/3/bank-details': {
+                id: 3,
+                bank_details: 'full-org',
+            },
+        });
+        await api.auditLog.list({
+            entity_type: 'exchange_rate',
+            page: 2,
+            per_page: 10,
+        });
+        await api.auditLog.revealBankDetails(7);
+        await api.organizations.revealBankDetails(3);
+        const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+        expect(urls[0]).toContain(
+            '/api/audit-log?entity_type=exchange_rate&page=2&per_page=10',
+        );
+        expect(urls).toContain('/api/audit-log/7/bank-details');
+        expect(urls).toContain('/api/organizations/3/bank-details');
+    });
+
+    test('dashboard and pipeline pass the display currency', async () => {
+        const fetchMock = mockFetch({
+            'GET /dashboard': {},
+            'GET /pipeline': { columns: [] },
+        });
+        await api.dashboard.list('EUR');
+        await api.pipeline.list('EUR');
+        const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+        expect(urls).toContain('/api/dashboard?currency=EUR');
+        expect(urls).toContain('/api/pipeline?currency=EUR');
+    });
+});

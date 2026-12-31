@@ -28,6 +28,9 @@ const organizations: Organization[] = [
         website: null,
         industry: null,
         notes: null,
+        business_address: null,
+        bank_details: null,
+        currencies: ['USD'],
         created_at: '2026-01-01T00:00:00',
         updated_at: '2026-01-01T00:00:00',
         deleted_at: null,
@@ -156,14 +159,15 @@ describe('DealForm', () => {
         fireEvent.change(screen.getByLabelText('Organization'), {
             target: { value: '1' },
         });
-        fireEvent.change(screen.getByLabelText('Value (US dollars)'), {
+        fireEvent.change(screen.getByLabelText('Value (USD)'), {
             target: { value: '1234.56' },
         });
         fireEvent.click(screen.getByRole('button', { name: 'Save deal' }));
         await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
-        const body = JSON.parse(
-            String((fetchMock.mock.calls[0][1] as RequestInit).body),
-        );
+        const postCall = fetchMock.mock.calls.find(
+            (c) => String(c[0]) === '/api/deals',
+        )!;
+        const body = JSON.parse(String((postCall[1] as RequestInit).body));
         expect(body.value_cents).toBe(123456);
     });
 
@@ -186,14 +190,12 @@ describe('DealForm', () => {
         fireEvent.change(screen.getByLabelText('Organization'), {
             target: { value: '1' },
         });
-        fireEvent.change(screen.getByLabelText('Value (US dollars)'), {
+        fireEvent.change(screen.getByLabelText('Value (USD)'), {
             target: { value: '-5' },
         });
         fireEvent.click(screen.getByRole('button', { name: 'Save deal' }));
         expect(
-            await screen.findByText(
-                'Value must be a positive amount in US dollars.',
-            ),
+            await screen.findByText('Value must be a positive amount in USD.'),
         ).toBeDefined();
         expect(onSaved).not.toHaveBeenCalled();
     });
@@ -217,5 +219,180 @@ describe('ActivityForm', () => {
             await screen.findByText('Description is required.'),
         ).toBeDefined();
         expect(onSaved).not.toHaveBeenCalled();
+    });
+});
+
+describe('OrganizationForm currencies and bank fields', () => {
+    test('unticking every currency is refused client-side', async () => {
+        mockFetch({ 'POST /organizations': organizations[0] });
+        const onSaved = vi.fn();
+        render(
+            <OrganizationForm
+                open
+                organization={null}
+                onClose={vi.fn()}
+                onSaved={onSaved}
+            />,
+        );
+        fireEvent.click(screen.getByLabelText('USD'));
+        fireEvent.change(screen.getByLabelText('Name'), {
+            target: { value: 'X' },
+        });
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Save organization' }),
+        );
+        expect(
+            await screen.findByText('Tick at least one currency.'),
+        ).toBeDefined();
+        expect(onSaved).not.toHaveBeenCalled();
+    });
+
+    test('edit form loads the bank value via the reveal call and shows server unlink refusal verbatim', async () => {
+        const existing = {
+            ...organizations[0],
+            currencies: ['USD', 'EUR'] as const,
+            bank_details: '•••• 9999',
+        };
+        mockFetch({
+            'GET /organizations/1/bank-details': {
+                id: 1,
+                bank_details: 'IBAN FULL 9999',
+            },
+            'PATCH /organizations/1': {
+                status: 409,
+                body: {
+                    detail: {
+                        error: 'Cannot unlink EUR from this organization: deals in EUR still exist.',
+                        fix: 'Purge those EUR deals from the recycle bin first, or keep EUR ticked.',
+                    },
+                },
+            },
+        });
+        const onSaved = vi.fn();
+        render(
+            <OrganizationForm
+                open
+                organization={existing as never}
+                onClose={vi.fn()}
+                onSaved={onSaved}
+            />,
+        );
+        const bank = (await screen.findByLabelText(
+            'Bank details',
+        )) as HTMLTextAreaElement;
+        await waitFor(() => expect(bank.value).toBe('IBAN FULL 9999'));
+        fireEvent.click(screen.getByLabelText('EUR'));
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Save organization' }),
+        );
+        expect(await screen.findByText(/Purge those EUR deals/)).toBeDefined();
+        expect(onSaved).not.toHaveBeenCalled();
+    });
+
+    test('address and bank textareas are present and saved', async () => {
+        const fetchMock = mockFetch({
+            'POST /organizations': { ...organizations[0], id: 5 },
+        });
+        const onSaved = vi.fn();
+        render(
+            <OrganizationForm
+                open
+                organization={null}
+                onClose={vi.fn()}
+                onSaved={onSaved}
+            />,
+        );
+        fireEvent.change(screen.getByLabelText('Name'), {
+            target: { value: 'NewCo' },
+        });
+        fireEvent.change(screen.getByLabelText('Business address'), {
+            target: { value: '1 Main St' },
+        });
+        fireEvent.change(screen.getByLabelText('Bank details'), {
+            target: { value: 'IBAN123' },
+        });
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Save organization' }),
+        );
+        await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+        const call = fetchMock.mock.calls.find(
+            (c) => String(c[0]) === '/api/organizations',
+        )!;
+        const body = JSON.parse(String((call[1] as RequestInit).body));
+        expect(body.business_address).toBe('1 Main St');
+        expect(body.bank_details).toBe('IBAN123');
+        expect(body.currencies).toEqual(['USD']);
+    });
+});
+
+describe('DealForm currency dropdown', () => {
+    const orgEur = { ...organizations[0], currencies: ['USD', 'EUR'] as const };
+
+    test('offers only allowed-and-rated currencies', async () => {
+        mockFetch({
+            'GET /exchange-rates': {
+                rates: [
+                    { currency: 'USD', rate: 1 },
+                    { currency: 'EUR', rate: 0.92 },
+                    { currency: 'GBP', rate: null },
+                ],
+            },
+        });
+        render(
+            <DealForm
+                open
+                deal={null}
+                organizations={[orgEur as never]}
+                contacts={[]}
+                onClose={vi.fn()}
+                onSaved={vi.fn()}
+            />,
+        );
+        fireEvent.change(screen.getByLabelText('Organization'), {
+            target: { value: '1' },
+        });
+        const select = (await screen.findByLabelText(
+            'Currency',
+        )) as HTMLSelectElement;
+        await waitFor(() =>
+            expect(Array.from(select.options).map((o) => o.value)).toContain(
+                'EUR',
+            ),
+        );
+        expect(Array.from(select.options).map((o) => o.value)).not.toContain(
+            'GBP',
+        );
+        expect(Array.from(select.options).map((o) => o.value)).not.toContain(
+            'CHF',
+        );
+    });
+
+    test('helper text names the fix when the intersection is empty', async () => {
+        const orgOnlyEur = {
+            ...organizations[0],
+            currencies: ['EUR'] as const,
+        };
+        mockFetch({
+            'GET /exchange-rates': {
+                rates: [
+                    { currency: 'USD', rate: 1 },
+                    { currency: 'EUR', rate: null },
+                ],
+            },
+        });
+        render(
+            <DealForm
+                open
+                deal={null}
+                organizations={[orgOnlyEur as never]}
+                contacts={[]}
+                onClose={vi.fn()}
+                onSaved={vi.fn()}
+            />,
+        );
+        fireEvent.change(screen.getByLabelText('Organization'), {
+            target: { value: '1' },
+        });
+        expect(await screen.findByText(/Exchange Rates page/)).toBeDefined();
     });
 });

@@ -10,6 +10,7 @@
     --muted: #5c7078;
     --line: #d7e2e5;
     --card: #ffffff;
+    --soft: #eef4f6;
 
     --sea: #06d6a0;
     --sea-dark: #049a75;
@@ -38,6 +39,7 @@ html[data-theme='dark'] {
     --muted: #8fa3ab;
     --line: #2a414c;
     --card: #0a1620;
+    --soft: #0d2b38;
 
     /* Lightened brand text variants so they read on dark surfaces. */
     --sea-dark: #6fe3c2;
@@ -1697,4 +1699,333 @@ html[data-theme='dark'] .pipeline-next-stage:hover:not(:disabled) {
 
 html[data-theme='dark'] .pv-col {
     background: #0e1a27;
+}
+
+/* Payments multi-currency: rates page, audit, currency selector.
+   Follows the mockups in docs/mockups/payments-multi-currency/ using the
+   same brand tokens and surfaces as the rest of the app (docs/BRAND.md,
+   docs/specs/ui.md): rounded panels, soft table heads, pill chips and tags,
+   JetBrains Mono tabular figures, and no single-edge panel borders. */
+.truncate {
+    display: inline-block;
+    max-width: 230px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+}
+
+.mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.small {
+    font-size: 12px;
+}
+
+/* Cerulean (information) button: the import action on the rates page. */
+.button-cerulean {
+    background: var(--cerulean);
+    border-color: var(--cerulean);
+    color: #fff;
+}
+
+.button-cerulean:hover {
+    background: var(--cerulean-dark);
+    border-color: var(--cerulean-dark);
+}
+
+.button-sm {
+    padding: 5px 11px;
+    font-size: 12px;
+    border-radius: 7px;
+}
+
+/* Currency chips: allowed currencies on the organizations table and detail. */
+.currency-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.currency-chip {
+    display: inline-block;
+    background: var(--soft);
+    border-radius: 12px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* Panels on detail pages carry a plain title (mockup panel headings). */
+.panel-title {
+    font-family: var(--font-sans);
+    font-style: normal;
+    font-size: 17px;
+    margin-bottom: 12px;
+}
+
+/* The deal value leads its detail card (mockup deal-detail panel). */
+.deal-value {
+    font-family: var(--font-mono);
+    font-size: 19px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.table-hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+}
+
+/* Exchange rates and rate-history tables inside the shared table panel. */
+.rates-table th {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--soft);
+    white-space: nowrap;
+}
+
+.rates-table td {
+    vertical-align: middle;
+}
+
+.rates-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.rates-name {
+    color: var(--muted);
+    font-size: 12px;
+    margin-left: 6px;
+}
+
+.rate-input {
+    font: inherit;
+    font-family: var(--font-mono);
+    width: 170px;
+    max-width: 100%;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: inherit;
+    background: var(--card);
+}
+
+html[data-theme='dark'] .rate-input {
+    background: var(--bg);
+}
+
+.rates-actions {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.attribution-link {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 10px;
+}
+
+.attribution-link a {
+    color: var(--muted);
+    text-decoration: underline;
+}
+
+/* Import preview (inside the shared modal): centered tick column, fetched
+   rates bold, plain signed change text (docs/specs/ui.md). */
+.preview-scroll {
+    padding: 0;
+}
+
+.checkcell {
+    text-align: center;
+}
+
+.checkcell input {
+    width: auto;
+    accent-color: var(--sea-dark);
+    transform: scale(1.15);
+}
+
+.fetched-rate {
+    font-weight: 700;
+}
+
+/* Display-currency selector on the dashboard and pipeline. */
+.currency-selector {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 16px;
+}
+
+.currency-select {
+    font: inherit;
+    font-weight: 600;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: inherit;
+    background: var(--card);
+}
+
+/* Allowed-currency checkbox pills on the organization form. */
+.currency-checkbox-group {
+    border: none;
+    margin: 0 0 16px;
+    padding: 0;
+}
+
+.currency-checkbox-group legend {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+}
+
+.currency-options {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.currency-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--soft);
+    border-radius: 9px;
+    padding: 9px 13px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.currency-option.off {
+    opacity: 0.62;
+    font-weight: 400;
+}
+
+.currency-option input {
+    width: auto;
+    accent-color: var(--sea-dark);
+}
+
+/* Audit sections on the detail pages: a card of expandable rows. */
+.audit-section {
+    margin-top: 16px;
+}
+
+.audit-section .section-head {
+    margin-top: 0;
+}
+
+.audit-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.audit-item {
+    border-top: 1px solid var(--line);
+    padding: 10px 2px;
+}
+
+.audit-item:first-child {
+    border-top: none;
+    padding-top: 0;
+}
+
+.audit-head {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    width: 100%;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.audit-who {
+    font-weight: 700;
+}
+
+.audit-when {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.audit-detail {
+    margin-top: 7px;
+    background: var(--soft);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 13px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.audit-detail .mono {
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+}
+
+.audit-empty {
+    color: var(--muted);
+    margin: 0;
+}
+
+.form-success {
+    color: var(--sea-dark);
+    font-weight: 600;
+    margin-top: 8px;
+}
+
+.modal-footer {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 20px;
+}
+
+.history-empty {
+    padding: 12px 16px;
+}
+
+/* Rate-history pager. */
+.pagination {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    color: var(--muted);
 }

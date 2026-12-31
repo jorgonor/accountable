@@ -18,6 +18,7 @@ import { Badge, stageTone } from '../components/Badge';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ErrorNotice } from '../components/ErrorNotice';
 import { PageHeader } from '../components/PageHeader';
+import { AuditSection } from '../components/AuditSection';
 import { Timeline } from '../components/Timeline';
 import { useToast } from '../components/Toast';
 import { ActivityForm } from '../components/forms/ActivityForm';
@@ -34,7 +35,10 @@ function DealDetailsCard({
     mainContact: { id: number; name: string } | null;
 }) {
     return (
-        <section className="card" aria-label="Deal details">
+        <section className="card" aria-labelledby="deal-details-heading">
+            <h2 id="deal-details-heading" className="panel-title">
+                Deal details
+            </h2>
             <dl className="detail-grid">
                 <div>
                     <dt>Stage</dt>
@@ -70,8 +74,28 @@ function DealDetailsCard({
                 </div>
                 <div>
                     <dt>Value</dt>
+                    <dd>
+                        <span className="deal-value">
+                            {formatCurrency(
+                                record.value_cents,
+                                record.currency ?? 'USD',
+                            )}
+                        </span>{' '}
+                        <span className="muted small">
+                            Original currency. Dashboard and pipeline totals
+                            convert.
+                        </span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Expected revenue</dt>
                     <dd className="num">
-                        {formatCurrency(record.value_cents)}
+                        {formatCurrency(
+                            Math.round(
+                                (record.value_cents * record.probability) / 100,
+                            ),
+                            record.currency ?? 'USD',
+                        )}
                     </dd>
                 </div>
                 <div>
@@ -256,6 +280,8 @@ export function DealDetailPage() {
                 organization={organization}
                 mainContact={mainContact}
             />
+
+            <AuditSection entityType="deal" entityRef={record.id} />
 
             <section aria-labelledby="deal-timeline-heading">
                 <div className="section-head">

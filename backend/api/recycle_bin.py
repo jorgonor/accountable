@@ -22,10 +22,13 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, update, delete
 
+from backend.api import audit as audit_module
+from backend.api.currencies import organization_currencies as _org_currencies
 from backend.auth import get_current_user
 from backend.database import engine
 from backend import models
 from backend.api.deals import reindex_stage_positions
+from backend.api.organizations import serialize_organizations
 
 router = APIRouter(
     prefix="/recycle-bin",
@@ -41,14 +44,21 @@ TABLES = (
 )
 
 
+_RESTORABLE = {
+    "organizations": models.organizations,
+    "contacts": models.contacts,
+    "deals": models.deals,
+}
+
+
 def _table_for(type_: str):
-    table = models.TABLES_BY_NAME.get(type_)
+    table = _RESTORABLE.get(type_)
     if table is None:
         raise HTTPException(
             status_code=400,
             detail={
                 "error": f"Unknown record type '{type_}'",
-                "fix": f"Use one of: {', '.join(models.TABLES_BY_NAME)}.",
+                "fix": f"Use one of: {', '.join(_RESTORABLE)}.",
             },
         )
     return table
@@ -105,6 +115,9 @@ def get_recycle_bin():
                 .all()
             )
             result[table.name] = [dict(row) for row in rows]
+        result["organizations"] = serialize_organizations(
+            result["organizations"], conn=conn
+        )
     return result
 
 
@@ -242,6 +255,106 @@ def restore_record(type_: str, record_id: int, user: dict = Depends(get_current_
                 conn, stage, now, append_ids=tuple(sorted(restored_ids))
             )
 
+        if table is models.organizations:
+            audit_module.audit_restore(
+                conn,
+                user["id"],
+                "organization",
+                record_id,
+                {
+                    **{
+                        k: dict(row).get(k)
+                        for k in (
+                            "name",
+                            "website",
+                            "industry",
+                            "notes",
+                            "business_address",
+                            "bank_details",
+                        )
+                    },
+                    "currencies": _org_currencies(conn, record_id),
+                },
+            )
+            for c in contacts:
+                audit_module.audit_restore(
+                    conn,
+                    user["id"],
+                    "contact",
+                    c["id"],
+                    {
+                        k: dict(c).get(k)
+                        for k in (
+                            "name",
+                            "email",
+                            "phone",
+                            "job_title",
+                            "status",
+                            "organization_id",
+                        )
+                    },
+                )
+            for d in deals:
+                audit_module.audit_restore(
+                    conn,
+                    user["id"],
+                    "deal",
+                    d["id"],
+                    {
+                        k: dict(d).get(k)
+                        for k in (
+                            "name",
+                            "organization_id",
+                            "contact_id",
+                            "stage",
+                            "currency",
+                            "value_cents",
+                            "probability",
+                            "expected_close_date",
+                            "actual_close_date",
+                        )
+                    },
+                )
+        elif table is models.contacts:
+            audit_module.audit_restore(
+                conn,
+                user["id"],
+                "contact",
+                record_id,
+                {
+                    k: dict(row).get(k)
+                    for k in (
+                        "name",
+                        "email",
+                        "phone",
+                        "job_title",
+                        "status",
+                        "organization_id",
+                    )
+                },
+            )
+        elif table is models.deals:
+            audit_module.audit_restore(
+                conn,
+                user["id"],
+                "deal",
+                record_id,
+                {
+                    k: dict(row).get(k)
+                    for k in (
+                        "name",
+                        "organization_id",
+                        "contact_id",
+                        "stage",
+                        "currency",
+                        "value_cents",
+                        "probability",
+                        "expected_close_date",
+                        "actual_close_date",
+                    )
+                },
+            )
+
     return {"restored": type_, "id": record_id}
 
 
@@ -269,6 +382,9 @@ def _purge_organization(conn, org_id: int) -> None:
             select(models.deals.c.id).where(models.deals.c.organization_id == org_id)
         ).scalars()
     ]
+    audit_module.delete_entries_for_ids(conn, "contact", contact_ids)
+    audit_module.delete_entries_for_ids(conn, "deal", deal_ids)
+    audit_module.delete_entries_for(conn, "organization", org_id)
     # Activities first (they reference contacts and deals).
     if contact_ids:
         conn.execute(
@@ -300,6 +416,11 @@ def _purge_organization(conn, org_id: int) -> None:
             delete(models.contacts).where(models.contacts.c.id.in_(contact_ids))
         )
     conn.execute(
+        delete(models.organization_currencies).where(
+            models.organization_currencies.c.organization_id == org_id
+        )
+    )
+    conn.execute(
         delete(models.organizations).where(models.organizations.c.id == org_id)
     )
 
@@ -313,6 +434,7 @@ def _purge_contact(conn, contact_id: int) -> None:
     contacts (no active deal listing them as main contact) reach the recycle
     bin, there are no 409 guards here — purging simply removes the contact.
     """
+    audit_module.delete_entries_for(conn, "contact", contact_id)
     now = datetime.now()
     conn.execute(
         update(models.deals)
@@ -329,6 +451,7 @@ def _purge_contact(conn, contact_id: int) -> None:
 
 def _purge_deal(conn, deal_id: int) -> None:
     """Hard-remove a deal and its activities, mirroring deal deletion."""
+    audit_module.delete_entries_for(conn, "deal", deal_id)
     conn.execute(
         delete(models.activities).where(models.activities.c.deal_id == deal_id)
     )

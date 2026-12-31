@@ -1,6 +1,17 @@
 // Domain constants shared across pages and forms.
 
-import type { ActivityType, ContactStatus, DealStage } from '../types';
+import type {
+    ActivityType,
+    ContactStatus,
+    Currency,
+    DealStage,
+} from '../types';
+
+export const CURRENCIES: Currency[] = ['USD', 'EUR', 'CHF', 'GBP'];
+
+export function currencyLabel(currency: Currency): string {
+    return currency;
+}
 
 export const CONTACT_STATUSES: ContactStatus[] = [
     'lead',

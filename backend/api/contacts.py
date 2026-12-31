@@ -13,6 +13,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, update
 
+from backend.api import audit as audit_module
 from backend.api.attribution import attributed, attributed_many
 from backend.api.search import ilike_any
 from backend.auth import get_current_user
@@ -109,6 +110,23 @@ def create_contact(payload: dict, user: dict = Depends(get_current_user)):
         if pk is None:
             raise _not_found("Contact")
         contact_id = pk[0]
+        audit_module.audit_create(
+            conn,
+            user["id"],
+            "contact",
+            contact_id,
+            {
+                k: values.get(k)
+                for k in (
+                    "name",
+                    "email",
+                    "phone",
+                    "job_title",
+                    "status",
+                    "organization_id",
+                )
+            },
+        )
         row = (
             conn.execute(select(TABLE).where(TABLE.c.id == contact_id))
             .mappings()
@@ -161,6 +179,17 @@ def update_contact(
     fields["updated_by_id"] = user["id"]
     fields["updated_at"] = datetime.now()
     with engine.begin() as conn:
+        before = (
+            conn.execute(
+                select(TABLE).where(
+                    TABLE.c.id == contact_id, TABLE.c.deleted_at.is_(None)
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if before is None:
+            raise _not_found("Contact")
         result = conn.execute(
             update(TABLE)
             .where(TABLE.c.id == contact_id, TABLE.c.deleted_at.is_(None))
@@ -175,6 +204,15 @@ def update_contact(
         )
         if row is None:
             raise _not_found("Contact")
+        audit_module.audit_edit(
+            conn,
+            user["id"],
+            "contact",
+            contact_id,
+            dict(before),
+            dict(row),
+            [k for k in fields if k not in ("updated_by_id", "updated_at")],
+        )
     return attributed(row)
 
 
@@ -216,6 +254,23 @@ def delete_contact(contact_id: int, user: dict = Depends(get_current_user)):
             )
 
         now = datetime.now()
+        audit_module.audit_remove(
+            conn,
+            user["id"],
+            "contact",
+            contact_id,
+            {
+                k: dict(contact).get(k)
+                for k in (
+                    "name",
+                    "email",
+                    "phone",
+                    "job_title",
+                    "status",
+                    "organization_id",
+                )
+            },
+        )
         conn.execute(
             update(TABLE)
             .where(TABLE.c.id == contact_id)

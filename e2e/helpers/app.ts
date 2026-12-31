@@ -65,6 +65,11 @@ function testEnv(): NodeJS.ProcessEnv {
         ...process.env,
         ACCOUNTABLE_ENV: 'test',
         ACCOUNTABLE_TEST_DB_PATH: TEST_DB_PATH,
+        // Test-only provider stub: the e2e suite never touches the live
+        // ExchangeRate-API. Override with ACCOUNTABLE_EXCHANGE_RATE_STUB
+        // (success | throttled | error) when running the suite manually.
+        ACCOUNTABLE_EXCHANGE_RATE_STUB:
+            process.env.ACCOUNTABLE_EXCHANGE_RATE_STUB ?? 'success',
     });
 }
 

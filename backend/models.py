@@ -22,6 +22,7 @@ from sqlalchemy import (
     Column,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     MetaData,
@@ -49,6 +50,8 @@ organizations = Table(
     Column("website", String, nullable=True),
     Column("industry", String, nullable=True),
     Column("notes", Text, nullable=True),
+    Column("business_address", Text, nullable=True),
+    Column("bank_details", Text, nullable=True),
     Column(
         "created_by_id",
         Integer,
@@ -118,6 +121,7 @@ deals = Table(
     Column("stage", String, nullable=False),
     Column("value_cents", Integer, nullable=False),
     Column("probability", Integer, nullable=False),
+    Column("currency", String, nullable=False, server_default="USD"),
     Column("expected_close_date", Date, nullable=True),
     Column("actual_close_date", Date, nullable=True),
     Column("position", Integer, nullable=False, server_default="0"),
@@ -176,14 +180,81 @@ activities = Table(
     Column("deleted_at", DateTime, nullable=True),
 )
 
-ALL_TABLES = [organizations, contacts, deals, activities, users]
+organization_currencies = Table(
+    "organization_currencies",
+    metadata,
+    Column(
+        "organization_id",
+        Integer,
+        ForeignKey("organizations.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        primary_key=True,
+    ),
+    Column("currency", String, primary_key=True),
+    Column("created_at", DateTime, nullable=False, server_default=func.now()),
+)
+
+exchange_rates = Table(
+    "exchange_rates",
+    metadata,
+    Column("currency", String, primary_key=True),
+    Column("rate", Float, nullable=False),
+    Column(
+        "updated_by_id",
+        Integer,
+        ForeignKey("users.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
+    Column("updated_at", DateTime, nullable=False, server_default=func.now()),
+)
+
+audit_log = Table(
+    "audit_log",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("entity_type", String, nullable=False),
+    Column("entity_ref", String, nullable=False),
+    Column("action", String, nullable=False),
+    Column("field", String, nullable=False),
+    Column("previous_value", Text, nullable=True),
+    Column("new_value", Text, nullable=True),
+    Column(
+        "actor_id",
+        Integer,
+        ForeignKey("users.id", ondelete="NO ACTION", onupdate="NO ACTION"),
+        nullable=True,
+    ),
+    Column("created_at", DateTime, nullable=False, server_default=func.now()),
+)
+
+ALL_TABLES = [
+    organizations,
+    contacts,
+    deals,
+    activities,
+    users,
+    organization_currencies,
+    exchange_rates,
+    audit_log,
+]
 
 # Child-first order, safe for hard deletes (respects ON DELETE NO ACTION).
-DELETE_ORDER = [activities, deals, contacts, organizations, users]
+DELETE_ORDER = [
+    activities,
+    deals,
+    contacts,
+    organization_currencies,
+    organizations,
+    exchange_rates,
+    audit_log,
+    users,
+]
 
 TABLES_BY_NAME = {
     "organizations": organizations,
     "contacts": contacts,
     "deals": deals,
     "activities": activities,
+    "organization_currencies": organization_currencies,
+    "exchange_rates": exchange_rates,
+    "audit_log": audit_log,
 }

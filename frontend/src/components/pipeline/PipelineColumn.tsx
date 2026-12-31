@@ -30,6 +30,7 @@ interface PipelineColumnProps {
     onCardDrop: (stage: DealStage, index: number) => void;
     onNextStage: (deal: Deal) => void;
     onAddDeal?: () => void;
+    currency?: string;
 }
 
 export function PipelineColumn({
@@ -48,6 +49,7 @@ export function PipelineColumn({
     onCardDrop,
     onNextStage,
     onAddDeal,
+    currency = 'USD',
 }: PipelineColumnProps) {
     // Insertion point currently hovered (separator index), for highlighting
     // the separator a drop would land on. Visual feedback only, like the
@@ -106,10 +108,10 @@ export function PipelineColumn({
 
             <div className="pipeline-column-totals">
                 <span className="pipeline-total">
-                    {formatMoney(totalValue)} value
+                    {formatMoney(totalValue, currency)} value
                 </span>
                 <span className="pipeline-total">
-                    {formatMoney(totalExpected)} expected
+                    {formatMoney(totalExpected, currency)} expected
                 </span>
             </div>
 
@@ -178,9 +180,10 @@ export function PipelineColumn({
     );
 }
 
-function formatMoney(cents: number): string {
+function formatMoney(cents: number, currency: string = 'USD'): string {
     return new Intl.NumberFormat('en-US', {
         style: 'currency',
-        currency: 'USD',
+        currency,
+        maximumFractionDigits: 2,
     }).format(cents / 100);
 }

@@ -14,6 +14,8 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { OrganizationsPage } from '../src/pages/OrganizationsPage';
 import { ContactsPage } from '../src/pages/ContactsPage';
+import { OrganizationDetailPage } from '../src/pages/OrganizationDetailPage';
+import { DealDetailPage } from '../src/pages/DealDetailPage';
 import { DealsPage } from '../src/pages/DealsPage';
 import { ContactDetailPage } from '../src/pages/ContactDetailPage';
 import { cleanupMocks, mockFetch } from './helpers';
@@ -38,6 +40,9 @@ function org(id: number, name: string): Organization {
         website: null,
         industry: null,
         notes: null,
+        business_address: null,
+        bank_details: null,
+        currencies: ['USD'],
         created_at: '2026-01-01T00:00:00',
         updated_at: '2026-01-01T00:00:00',
         deleted_at: null,
@@ -69,6 +74,7 @@ function deal(partial: Partial<Deal> & { id: number }): Deal {
         contact_id: null,
         name: `Deal ${partial.id}`,
         stage: 'new',
+        currency: 'USD',
         value_cents: 100000,
         probability: 10,
         expected_close_date: null,
@@ -318,5 +324,178 @@ describe('ContactDetailPage', () => {
         expect(descriptions[1]).toContain('Intro call with Dana.');
         expect(descriptions.join(' ')).not.toContain('Unrelated contact note.');
         expect(descriptions.join(' ')).not.toContain('Moved from new to won');
+    });
+});
+
+describe('organization multi-currency display and audit', () => {
+    test('table shows currencies, full address, masked bank with no Show control', async () => {
+        mockFetch({
+            'GET /organizations': [
+                {
+                    ...org(1, 'Acme Corp'),
+                    currencies: ['USD', 'EUR'],
+                    business_address: '1 Main Street',
+                    bank_details: '•••• 9999',
+                },
+            ],
+            'GET /contacts': [],
+            'GET /deals': [],
+        });
+        render(
+            <MemoryRouter initialEntries={['/organizations']}>
+                <Routes>
+                    <Route
+                        path="/organizations"
+                        element={<OrganizationsPage />}
+                    />
+                </Routes>
+            </MemoryRouter>,
+        );
+        expect(await screen.findByText('USD')).toBeDefined();
+        expect(screen.getByText('EUR')).toBeDefined();
+        expect(screen.getByText('1 Main Street')).toBeDefined();
+        expect(screen.getByText('•••• 9999')).toBeDefined();
+        expect(screen.queryByRole('button', { name: 'Show' })).toBeNull();
+    });
+
+    test('detail Show reveals via second call; audit expands prev to new with bank masked until Show', async () => {
+        const auditEntries = [
+            {
+                id: 11,
+                entity_type: 'organization',
+                entity_ref: '1',
+                action: 'edit',
+                field: 'bank_details',
+                previous_value: '•••• 1111',
+                new_value: '•••• 9999',
+                actor_id: 1,
+                actor_email: 'alice@example.com',
+                created_at: '2026-01-02T10:00:00',
+            },
+            {
+                id: 10,
+                entity_type: 'organization',
+                entity_ref: '1',
+                action: 'edit',
+                field: 'name',
+                previous_value: 'Acme',
+                new_value: 'Acme2',
+                actor_id: 1,
+                actor_email: 'alice@example.com',
+                created_at: '2026-01-01T10:00:00',
+            },
+        ];
+        mockFetch({
+            'GET /organizations/1': {
+                ...org(1, 'Acme2'),
+                currencies: ['USD'],
+                business_address: '1 Main Street',
+                bank_details: '•••• 9999',
+            },
+            'GET /contacts': [],
+            'GET /deals': [],
+            'GET /audit-log': {
+                entries: auditEntries,
+                total: 2,
+                page: 1,
+                per_page: 100,
+            },
+            'GET /organizations/1/bank-details': {
+                id: 1,
+                bank_details: 'IBAN FULL 9999',
+            },
+            'GET /audit-log/11/bank-details': {
+                id: 11,
+                previous_value: 'IBAN OLD 1111',
+                new_value: 'IBAN FULL 9999',
+            },
+        });
+        render(
+            <MemoryRouter initialEntries={['/organizations/1']}>
+                <Routes>
+                    <Route
+                        path="/organizations/:id"
+                        element={<OrganizationDetailPage />}
+                    />
+                </Routes>
+            </MemoryRouter>,
+        );
+        // Detail bank masked first.
+        expect(await screen.findByText(/•••• 9999/)).toBeDefined();
+        expect(screen.queryByText('IBAN FULL 9999')).toBeNull();
+        fireEvent.click(screen.getAllByRole('button', { name: 'Show' })[0]);
+        expect(
+            (await screen.findAllByText(/IBAN FULL 9999/)).length,
+        ).toBeGreaterThan(0);
+
+        // Audit: expand the name entry.
+        const nameRow = screen.getByRole('button', {
+            name: /organization 1 · name/,
+        });
+        fireEvent.click(nameRow);
+        expect(await screen.findByText('Acme → Acme2')).toBeDefined();
+
+        // Audit bank entry masked until its Show.
+        const bankRow = screen.getByRole('button', {
+            name: /organization 1 · bank_details/,
+        });
+        fireEvent.click(bankRow);
+        expect(await screen.findByText(/•••• 1111 → •••• 9999/)).toBeDefined();
+        const shows = screen.getAllByRole('button', { name: 'Show' });
+        fireEvent.click(shows[shows.length - 1]);
+        await waitFor(() =>
+            expect(screen.getAllByText(/IBAN OLD 1111/).length).toBeGreaterThan(
+                0,
+            ),
+        );
+    });
+
+    test('deal detail shows audit section and value in original currency', async () => {
+        mockFetch({
+            'GET /deals/7': {
+                ...deal({
+                    id: 7,
+                    organization_id: 1,
+                    currency: 'EUR',
+                    value_cents: 12345,
+                    name: 'Euro deal',
+                }),
+            },
+            'GET /organizations': [org(1, 'Acme Corp')],
+            'GET /contacts': [],
+            'GET /activities': [],
+            'GET /audit-log': {
+                entries: [
+                    {
+                        id: 21,
+                        entity_type: 'deal',
+                        entity_ref: '7',
+                        action: 'edit',
+                        field: 'stage',
+                        previous_value: 'new',
+                        new_value: 'won',
+                        actor_id: 1,
+                        actor_email: 'bob@example.com',
+                        created_at: '2026-01-03T10:00:00',
+                    },
+                ],
+                total: 1,
+                page: 1,
+                per_page: 100,
+            },
+        });
+        render(
+            <MemoryRouter initialEntries={['/deals/7']}>
+                <Routes>
+                    <Route path="/deals/:id" element={<DealDetailPage />} />
+                </Routes>
+            </MemoryRouter>,
+        );
+        expect(await screen.findByText(/€123\.45|123,45/)).toBeDefined();
+        const row = await screen.findByRole('button', {
+            name: /deal 7 · stage/,
+        });
+        fireEvent.click(row);
+        expect(await screen.findByText('new → won')).toBeDefined();
     });
 });

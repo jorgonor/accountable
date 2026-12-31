@@ -11,12 +11,16 @@
 import type {
     Activity,
     ActivityInput,
+    AuditEntryPage,
     Contact,
     ContactInput,
     ContactStatus,
+    Currency,
     Deal,
     DealInput,
     DealStage,
+    ExchangeRate,
+    ExchangeRatePreviewEntry,
     Organization,
     OrganizationInput,
 } from '../types';
@@ -110,13 +114,24 @@ export interface SingleRecordResult<T> {
 export interface PipelineColumnPayload {
     stage: string;
     deals: Deal[];
+    total_value_cents?: number;
 }
 
 export interface PipelinePayload {
     columns: PipelineColumnPayload[];
+    currency?: Currency;
+}
+
+export interface ExchangeRatesPayload {
+    rates: ExchangeRate[];
+}
+
+export interface ExchangeRatePreview {
+    currencies: ExchangeRatePreviewEntry[];
 }
 
 export interface DashboardData {
+    currency?: Currency;
     won_revenue_by_month: Array<{ month: string; won_value_cents: number }>;
     open_pipeline_expected_value_cents: number;
     funnel_by_stage: Record<DealStage, number>;
@@ -159,6 +174,10 @@ export const api = {
             request<OrganizationDeleteResult>(`/organizations/${id}`, {
                 method: 'DELETE',
             }),
+        revealBankDetails: (id: number) =>
+            request<{ id: number; bank_details: string | null }>(
+                `/organizations/${id}/bank-details`,
+            ),
     },
     contacts: {
         list: (status?: ContactStatus) =>
@@ -234,10 +253,57 @@ export const api = {
             request<SearchResults>(`/search?q=${encodeURIComponent(q)}`),
     },
     pipeline: {
-        list: () => request<PipelinePayload>('/pipeline'),
+        list: (currency?: Currency) =>
+            request<PipelinePayload>(
+                currency ? `/pipeline?currency=${currency}` : '/pipeline',
+            ),
     },
     dashboard: {
-        list: () => request<DashboardData>('/dashboard'),
+        list: (currency?: Currency) =>
+            request<DashboardData>(
+                currency ? `/dashboard?currency=${currency}` : '/dashboard',
+            ),
+    },
+    exchangeRates: {
+        list: () => request<ExchangeRatesPayload>('/exchange-rates'),
+        save: (currency: Currency, rate: number) =>
+            request<ExchangeRatesPayload>(`/exchange-rates/${currency}`, {
+                method: 'PUT',
+                body: JSON.stringify({ rate }),
+            }),
+        previewImport: () =>
+            request<ExchangeRatePreview>('/exchange-rates/preview-import', {
+                method: 'POST',
+                body: JSON.stringify({}),
+            }),
+        importRates: (rates: Partial<Record<Currency, number>>) =>
+            request<ExchangeRatesPayload>('/exchange-rates/import', {
+                method: 'POST',
+                body: JSON.stringify({ rates }),
+            }),
+    },
+    auditLog: {
+        list: (opts: {
+            entity_type?: string;
+            entity_ref?: string;
+            page?: number;
+            per_page?: number;
+        }) => {
+            const params = new URLSearchParams();
+            if (opts.entity_type) params.set('entity_type', opts.entity_type);
+            if (opts.entity_ref !== undefined)
+                params.set('entity_ref', String(opts.entity_ref));
+            if (opts.page !== undefined) params.set('page', String(opts.page));
+            if (opts.per_page !== undefined)
+                params.set('per_page', String(opts.per_page));
+            return request<AuditEntryPage>(`/audit-log?${params.toString()}`);
+        },
+        revealBankDetails: (id: number) =>
+            request<{
+                id: number;
+                previous_value: string | null;
+                new_value: string | null;
+            }>(`/audit-log/${id}/bank-details`),
     },
     recycleBin: {
         list: () => request<RecycleBin>('/recycle-bin'),
