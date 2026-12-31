@@ -323,11 +323,6 @@ export function OrganizationDetailPage() {
 
             <OrganizationDetailsCard organization={organization} />
 
-            <AuditSection
-                entityType="organization"
-                entityRef={organization.id}
-            />
-
             <section aria-labelledby="org-contacts-heading">
                 <div className="section-head">
                     <h2 id="org-contacts-heading">
@@ -369,6 +364,11 @@ export function OrganizationDetailPage() {
                     loading={deals.loading}
                 />
             </section>
+
+            <AuditSection
+                entityType="organization"
+                entityRef={organization.id}
+            />
 
             <OrganizationForm
                 open={formOpen}

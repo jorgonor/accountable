@@ -167,7 +167,7 @@ def _save_rate(conn, currency: str, dec_value, actor_id) -> None:
         conn.execute(
             TABLE.insert().values(
                 currency=currency,
-                rate=float(dec_value),
+                rate=dec_value,
                 updated_by_id=actor_id,
                 updated_at=now,
             )
@@ -177,7 +177,7 @@ def _save_rate(conn, currency: str, dec_value, actor_id) -> None:
         conn.execute(
             TABLE.update()
             .where(TABLE.c.currency == currency)
-            .values(rate=float(dec_value), updated_by_id=actor_id, updated_at=now)
+            .values(rate=dec_value, updated_by_id=actor_id, updated_at=now)
         )
         action = "edit"
     audit_module.write_entry(
@@ -188,7 +188,7 @@ def _save_rate(conn, currency: str, dec_value, actor_id) -> None:
         action,
         "rate",
         previous,
-        float(dec_value),
+        dec_value,
     )
 
 

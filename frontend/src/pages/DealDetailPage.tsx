@@ -281,8 +281,6 @@ export function DealDetailPage() {
                 mainContact={mainContact}
             />
 
-            <AuditSection entityType="deal" entityRef={record.id} />
-
             <section aria-labelledby="deal-timeline-heading">
                 <div className="section-head">
                     <h2 id="deal-timeline-heading">
@@ -309,6 +307,8 @@ export function DealDetailPage() {
                     onToggleDone={toggleDone}
                 />
             </section>
+
+            <AuditSection entityType="deal" entityRef={record.id} />
 
             <ActivityForm
                 open={activityFormOpen}

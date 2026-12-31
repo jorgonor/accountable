@@ -234,8 +234,6 @@ export function ContactDetailPage() {
                 </dl>
             </section>
 
-            <AuditSection entityType="contact" entityRef={person.id} />
-
             <section aria-labelledby="contact-timeline-heading">
                 <div className="section-head">
                     <h2 id="contact-timeline-heading">Timeline</h2>
@@ -250,6 +248,8 @@ export function ContactDetailPage() {
                     onToggleDone={toggleDone}
                 />
             </section>
+
+            <AuditSection entityType="contact" entityRef={person.id} />
 
             <ActivityForm
                 open={activityFormOpen}

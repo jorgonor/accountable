@@ -18,7 +18,7 @@ All main tables: `id` (primary key), `created_at`, `updated_at`, `deleted_at` (n
 - One row per allowed currency of an organization; an organization always has at least one row (USD by default on create/migration). Application-level rule, not a DB constraint: a currency row cannot be removed while any deal in that currency exists for the organization, soft-deleted deals included
 
 **exchange_rates**
-- `currency` text primary key (`EUR` | `CHF` | `GBP` rows only; USD is implicitly 1 and never stored), `rate` decimal (units of the currency per 1 USD, strictly positive)
+- `currency` text primary key (`EUR` | `CHF` | `GBP` rows only; USD is implicitly 1 and never stored), `rate` numeric(12, 8) (units of the currency per 1 USD, strictly positive)
 - One global current set, shared by all users; no effective-dating and no deletion of rows once present. Rows are written only by a confirmed manual save or a confirmed import approval (see [exchange-rates.md](exchange-rates.md))
 
 **contacts**
